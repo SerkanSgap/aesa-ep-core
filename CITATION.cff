@@ -9,6 +9,7 @@ authors:
     orcid: "https://orcid.org/0009-0000-4439-9234"
 repository-code: "https://github.com/SerkanSgap/aesa-ep-core"
 url: "https://github.com/SerkanSgap/aesa-ep-core"
+doi: "10.5281/zenodo.24635242"
 version: 0.4.1
 date-released: "2026-11-28"
 license: MIT

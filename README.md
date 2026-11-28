@@ -1,5 +1,7 @@
 # aesa-ep-core
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24635242.svg)](https://doi.org/10.5281/zenodo.24635242)
+
 Deterministic baseband I/Q signal processing, Electronic Protection (EP/ECCM), and Space-Time Adaptive Processing (STAP) testbed for a sub-arrayed X-band (`10.0 GHz`) `16x16 -> 4x4` AESA radar with 6-bit phase shifters.
 
 ## Scope and Architecture

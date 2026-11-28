@@ -1,0 +1,3 @@
+regime,n_trials,clutter_suppression_mean_db,clutter_suppression_std_db,conv_sinr_mean_db,stap_sinr_mean_db,stap_sinr_std_db,sinr_gain_mean_db,sinr_gain_std_db,stap_pd
+Rigid (ICM=0.0 m/s),20,31.85,0.04,12.8,24.17,2.05,11.37,2.07,1.0
+Wind-blown (ICM=0.5 m/s),20,31.82,0.06,12.96,24.31,2.6,11.35,2.21,1.0

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "Deterministic Electronic Protection for Sub-Arrayed X-Band AESA Radars Under Coupled Coherent and Sidelobe Jamming"
+message: "If you use this software or benchmark results, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: K.
+    given-names: Serkan
+version: 0.3.0
+date-released: "2026-11-28"
+license: MIT
+keywords:
+  - AESA radar
+  - electronic protection
+  - LCMV monopulse
+  - ISRJ
+  - Cross-Eye jamming
+  - JDL-STAP
+  - Golay complementary waveforms

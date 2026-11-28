@@ -1,0 +1,98 @@
+{
+  "meta": {
+    "seed": 2026,
+    "trials": 20,
+    "elapsed_s": 169.57
+  },
+  "prfs_hz": [
+    10000.0,
+    11111.11,
+    12500.0
+  ],
+  "part9a_velocity_sweep": [
+    {
+      "vr_true_mps": 40.0,
+      "mach_equiv": 0.12,
+      "n_trials": 20,
+      "detect_rate": 1.0,
+      "single_prf_vr_mean_mps": 39.95,
+      "single_prf_vr_std_mps": 0.01,
+      "single_prf_rmse_mps": 0.048,
+      "multiprf_vr_mean_mps": 39.98,
+      "multiprf_vr_std_mps": 0.01,
+      "multiprf_rmse_mps": 0.025,
+      "unfold_success_rate": 1.0,
+      "consistency_rate": 1.0
+    },
+    {
+      "vr_true_mps": 95.0,
+      "mach_equiv": 0.28,
+      "n_trials": 20,
+      "detect_rate": 1.0,
+      "single_prf_vr_mean_mps": -53.87,
+      "single_prf_vr_std_mps": 0.0,
+      "single_prf_rmse_mps": 148.869,
+      "multiprf_vr_mean_mps": 95.33,
+      "multiprf_vr_std_mps": 0.35,
+      "multiprf_rmse_mps": 0.476,
+      "unfold_success_rate": 1.0,
+      "consistency_rate": 1.0
+    },
+    {
+      "vr_true_mps": 160.0,
+      "mach_equiv": 0.47,
+      "n_trials": 20,
+      "detect_rate": 1.0,
+      "single_prf_vr_mean_mps": 9.98,
+      "single_prf_vr_std_mps": 0.01,
+      "single_prf_rmse_mps": 150.024,
+      "multiprf_vr_mean_mps": 159.57,
+      "multiprf_vr_std_mps": 0.01,
+      "multiprf_rmse_mps": 0.431,
+      "unfold_success_rate": 1.0,
+      "consistency_rate": 1.0
+    },
+    {
+      "vr_true_mps": 260.0,
+      "mach_equiv": 0.76,
+      "n_trials": 20,
+      "detect_rate": 1.0,
+      "single_prf_vr_mean_mps": -39.81,
+      "single_prf_vr_std_mps": 0.01,
+      "single_prf_rmse_mps": 299.806,
+      "multiprf_vr_mean_mps": 260.04,
+      "multiprf_vr_std_mps": 0.01,
+      "multiprf_rmse_mps": 0.042,
+      "unfold_success_rate": 1.0,
+      "consistency_rate": 1.0
+    },
+    {
+      "vr_true_mps": 420.0,
+      "mach_equiv": 1.24,
+      "n_trials": 20,
+      "detect_rate": 1.0,
+      "single_prf_vr_mean_mps": -29.83,
+      "single_prf_vr_std_mps": 0.02,
+      "single_prf_rmse_mps": 449.826,
+      "multiprf_vr_mean_mps": 418.77,
+      "multiprf_vr_std_mps": 0.93,
+      "multiprf_rmse_mps": 1.532,
+      "unfold_success_rate": 0.65,
+      "consistency_rate": 1.0
+    }
+  ],
+  "part9b_blind_speed_crossing": {
+    "n_trials": 20,
+    "vr_range_mps": "50.0 -> 80.0 (crosses +75.0 m/s blind speed)",
+    "single_prf_vr_fold_break_rate": 1.0,
+    "single_prf_max_v_err_mean_mps": 148.88,
+    "single_prf_max_v_err_std_mps": 0.01,
+    "multiprf_break_rate": 0.0,
+    "multiprf_max_r_err_mean_m": 0.718,
+    "multiprf_max_r_err_std_m": 0.077,
+    "multiprf_max_v_err_mean_mps": 0.905,
+    "multiprf_max_v_err_std_mps": 0.395,
+    "multiprf_max_ang_err_mean_deg": 0.109,
+    "multiprf_max_ang_err_std_deg": 0.056
+  }
+}

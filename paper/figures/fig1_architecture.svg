@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 516.00 194.00" width="516.00pt" height="194.00pt">
+<rect x="0.00" y="0.00" width="516.00" height="194.00" fill="#FFFFFF" stroke="none"/>
+<text x="258.00" y="12.00" font-family="Helvetica,Arial,sans-serif" font-size="8.60" font-weight="bold" fill="#111827" text-anchor="middle">Sub-Arrayed 16-Channel AESA Deterministic EP and JDL-STAP Architecture</text>
+<rect x="10.00" y="22.00" width="82.00" height="42.00" rx="3.00" fill="#EEF2FF" stroke="#1B365D" stroke-width="0.80"/>
+<text x="51.00" y="34.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">Subarray Front End</text>
+<text x="51.00" y="45.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">256 -&gt; 16 (6-bit T)</text>
+<text x="51.00" y="55.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">z_sub in C^(16xMxK)</text>
+<rect x="108.00" y="22.00" width="92.00" height="42.00" rx="3.00" fill="#F0FDF4" stroke="#1E7F43" stroke-width="0.80"/>
+<text x="154.00" y="34.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">Censored LCMV</text>
+<text x="154.00" y="45.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">Top-15% P_fast Excl.</text>
+<text x="154.00" y="55.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">3-Constr. [a, da_u, da_v]</text>
+<rect x="216.00" y="22.00" width="94.00" height="42.00" rx="3.00" fill="#F0FDF4" stroke="#1E7F43" stroke-width="0.80"/>
+<text x="263.00" y="34.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">Doppler + ISRJ EP</text>
+<text x="263.00" y="45.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">Pulse-Support Mask</text>
+<text x="263.00" y="55.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">Masked OMP &amp; +/-5 Prop</text>
+<rect x="326.00" y="22.00" width="84.00" height="42.00" rx="3.00" fill="#F8FAFC" stroke="#475569" stroke-width="0.80"/>
+<text x="368.00" y="34.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">2D CA-CFAR &amp; Mono.</text>
+<text x="368.00" y="45.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">Pfa=1e-6, Sub-Bin Int.</text>
+<text x="368.00" y="55.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">(R, v_r, u, v, Im(M))</text>
+<rect x="426.00" y="22.00" width="80.00" height="42.00" rx="3.00" fill="#FFF7ED" stroke="#C85A00" stroke-width="0.80"/>
+<text x="466.00" y="34.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">4-State EP Tracker</text>
+<text x="466.00" y="45.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">Kalman + d^2 &lt;= 25</text>
+<text x="466.00" y="55.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">RVGPO Gate &amp; Coast</text>
+<line x1="92.00" y1="43.00" x2="108.00" y2="43.00" stroke="#1B365D" stroke-width="0.90"/>
+<polygon fill="#1B365D" stroke="none" points="108.00,43.00 104.29,44.97 104.29,41.03"/>
+<line x1="200.00" y1="43.00" x2="216.00" y2="43.00" stroke="#1E7F43" stroke-width="0.90"/>
+<polygon fill="#1E7F43" stroke="none" points="216.00,43.00 212.29,44.97 212.29,41.03"/>
+<line x1="310.00" y1="43.00" x2="326.00" y2="43.00" stroke="#475569" stroke-width="0.90"/>
+<polygon fill="#475569" stroke="none" points="326.00,43.00 322.29,44.97 322.29,41.03"/>
+<line x1="410.00" y1="43.00" x2="426.00" y2="43.00" stroke="#C85A00" stroke-width="0.90"/>
+<polygon fill="#C85A00" stroke="none" points="426.00,43.00 422.29,44.97 422.29,41.03"/>
+<rect x="10.00" y="86.00" width="82.00" height="42.00" rx="3.00" fill="#ECFEFF" stroke="#0072B2" stroke-width="0.80"/>
+<text x="51.00" y="98.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">3x16 AMF JDL-STAP</text>
+<text x="51.00" y="109.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">Look-Down Clutter</text>
+<text x="51.00" y="119.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">48-DOF Post-Doppler</text>
+<rect x="108.00" y="86.00" width="92.00" height="42.00" rx="3.00" fill="#F0FDF4" stroke="#1E7F43" stroke-width="0.80"/>
+<text x="154.00" y="98.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">Subspace Projection</text>
+<text x="154.00" y="109.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">U_J (lambda &gt; 4 sigma^2)</text>
+<text x="154.00" y="119.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">P_perp = I - U_J U_J^H</text>
+<rect x="216.00" y="86.00" width="94.00" height="42.00" rx="3.00" fill="#FEF2F2" stroke="#B22222" stroke-width="0.80"/>
+<text x="263.00" y="98.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">Cross-Eye Detector</text>
+<text x="263.00" y="109.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">|Im(M)| &gt; tau_im OR</text>
+<text x="263.00" y="119.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">rho_wf(P_perp z) &gt; 0.05</text>
+<rect x="326.00" y="86.00" width="84.00" height="42.00" rx="3.00" fill="#FFF7ED" stroke="#C85A00" stroke-width="0.80"/>
+<text x="368.00" y="98.50" font-family="Helvetica,Arial,sans-serif" font-size="7.20" font-weight="bold" fill="#0F172A" text-anchor="middle">Closed-Loop Agility</text>
+<text x="368.00" y="109.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">f0 Hop (+250 MHz)</text>
+<text x="368.00" y="119.50" font-family="Helvetica,Arial,sans-serif" font-size="6.40" font-weight="normal" fill="#334155" text-anchor="middle">16-Subpulse Phase</text>
+<line x1="51.00" y1="64.00" x2="51.00" y2="86.00" stroke="#0072B2" stroke-width="0.90"/>
+<polygon fill="#0072B2" stroke="none" points="51.00,86.00 49.03,82.29 52.97,82.29"/>
+<polyline fill="none" stroke="#0072B2" stroke-width="0.80" stroke-dasharray="3.00,2.00" points="92.00,107.00 100.00,107.00 100.00,74.00 320.00,74.00 320.00,54.00 326.00,54.00"/>
+<line x1="319.00" y1="54.00" x2="326.00" y2="54.00" stroke="#0072B2" stroke-width="0.80"/>
+<polygon fill="#0072B2" stroke="none" points="326.00,54.00 322.29,55.97 322.29,52.03"/>
+<text x="205.00" y="71.50" font-family="Helvetica,Arial,sans-serif" font-size="6.20" font-weight="normal" fill="#0072B2" text-anchor="middle">Look-down AMF RD map bypass</text>
+<line x1="154.00" y1="64.00" x2="154.00" y2="86.00" stroke="#1E7F43" stroke-width="0.90"/>
+<polygon fill="#1E7F43" stroke="none" points="154.00,86.00 152.03,82.29 155.97,82.29"/>
+<text x="158.00" y="78.00" font-family="Helvetica,Arial,sans-serif" font-size="6.20" font-weight="normal" fill="#1E7F43" text-anchor="start">R_hat</text>
+<line x1="200.00" y1="107.00" x2="216.00" y2="107.00" stroke="#B22222" stroke-width="0.90"/>
+<polygon fill="#B22222" stroke="none" points="216.00,107.00 212.29,108.97 212.29,105.03"/>
+<line x1="368.00" y1="64.00" x2="368.00" y2="86.00" stroke="#B22222" stroke-width="0.90"/>
+<polygon fill="#B22222" stroke="none" points="368.00,86.00 366.03,82.29 369.97,82.29"/>
+<polyline fill="none" stroke="#B22222" stroke-width="0.80" points="310.00,107.00 318.00,107.00 318.00,146.00 368.00,146.00"/>
+<polyline fill="none" stroke="#C85A00" stroke-width="0.90" points="466.00,64.00 466.00,107.00 410.00,107.00"/>
+<line x1="420.00" y1="107.00" x2="410.00" y2="107.00" stroke="#C85A00" stroke-width="0.90"/>
+<polygon fill="#C85A00" stroke="none" points="410.00,107.00 413.71,105.03 413.71,108.97"/>
+<text x="469.00" y="86.00" font-family="Helvetica,Arial,sans-serif" font-size="6.20" font-weight="normal" fill="#C85A00" text-anchor="start">CE/ISRJ</text>
+<text x="469.00" y="94.00" font-family="Helvetica,Arial,sans-serif" font-size="6.20" font-weight="normal" fill="#C85A00" text-anchor="start">Flags</text>
+<polyline fill="none" stroke="#C85A00" stroke-width="1.00" stroke-dasharray="4.00,2.50" points="368.00,128.00 368.00,162.00 51.00,162.00 51.00,134.00"/>
+<polyline fill="none" stroke="#C85A00" stroke-width="0.95" stroke-dasharray="4.00,2.00" points="326.00,116.00 318.00,174.00 4.00,174.00 4.00,43.00 10.00,43.00"/>
+<line x1="4.00" y1="43.00" x2="10.00" y2="43.00" stroke="#C85A00" stroke-width="0.90"/>
+<polygon fill="#C85A00" stroke="none" points="10.00,43.00 6.29,44.97 6.29,41.03"/>
+<text x="185.00" y="184.00" font-family="Helvetica,Arial,sans-serif" font-size="6.70" font-weight="normal" fill="#C85A00" text-anchor="middle">Next-CPI Waveform &amp; Carrier Agility Commands (f0 Hop, 16-Subpulse Code, Sidelobe Wait)</text>
+</svg>

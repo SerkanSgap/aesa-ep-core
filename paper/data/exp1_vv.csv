@@ -1,0 +1,9 @@
+metric,measured,theory,delta
+3-dB beamwidth (deg),6.3574,6.3455,0.0119
+Taylor SLL (dB),-30.055,-30.0,0.055
+6-bit phase RMS (deg),1.627,1.6238,0.0032
+Coherent CPI SNR (dB),50.159,50.154,0.005
+Cross-Eye Re(Gc),20.425,20.423,0.002
+Cross-Eye Im(Gc),-8.539,-8.538,0.001
+ISRJ n=+-1/n=0 ratio (dB),-3.913,-3.922,0.009
+"Brennan clutter rank (N=8,M=8)",15,15,0

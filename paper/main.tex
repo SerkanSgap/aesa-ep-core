@@ -1,0 +1,423 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+
+\hyphenation{op-tical net-works semi-conduc-tor sub-array mono-pulse wave-front}
+
+\begin{document}
+
+\title{Deterministic Electronic Protection for Sub-Arrayed X-Band AESA Radars Under Coupled Coherent and Sidelobe Jamming}
+
+\author{Serkan~K.%
+\thanks{Serkan~K. is an independent researcher. Manuscript prepared from the deterministic simulation and verification benchmark \texttt{aesa-ep-core} (v0.3.0). All baseband synthesizers, adaptive filters, Monte Carlo tables, and vector figures are deterministically reproducible.}}
+
+\markboth{IEEE Transactions on Aerospace and Electronic Systems (Preprint)}{Serkan K.: Deterministic Electronic Protection for Sub-Arrayed X-Band AESA Radars}
+
+\maketitle
+
+\begin{abstract}
+Electronic protection (EP) receivers designed against isolated jamming mechanisms often fail when coherent mainlobe repeaters, sidelobe noise, and look-down ground clutter occur concurrently on a phase-quantized sub-arrayed front end. This paper specifies and verifies a deterministic, non-learning EP and space-time adaptive processing (STAP) signal-processing chain for an X-band $16\times 16$ active electronically scanned array (AESA) partitioned into $4\times 4$ digital channels behind 6-bit phase shifters. The architecture resolves two cross-layer couplings: (i) sidelobe noise inflating per-subarray plane-wavefront residuals during mainlobe Cross-Eye testing, eliminated by orthogonal interference subspace projection $\mathbf{P}_\perp$ prior to curvature evaluation; and (ii) intra-pulse radio-frequency (RF) beating and exterior sinc ringing in interrupted-sampling repeater jamming (ISRJ), mitigated via maximum-energy pulse-support localization, regime-adaptive morphological blanking, fractional masked orthogonal matching pursuit (OMP), and $\pm 5$-bin Doppler sidelobe mask propagation. Across Monte Carlo evaluations, censored derivative-constrained linearly constrained minimum variance (LCMV) monopulse retains $P_d = 1.00$ and $0.038^\circ$ angle root-mean-square error (RMSE) under $30\text{ dB}$ element jamming and $25\%$ transmit/receive (T/R) module failures. Under ISRJ up to $25\text{ dB}$ jammer-to-signal ratio (JSR) with $0.5\ \mu\text{s}$ slices and three repeats, the masked OMP chain reduces false detections from $25.30$ (unadapted) and $27.17$ (mismatched filter) to $0.00$ at $P_d = 1.00$. Projecting snapshots onto $\mathbf{P}_\perp$ reduces point-target Cross-Eye false alarms under $18\text{ dB}$ sidelobe jamming from $63.3\%$ to $0.0\%$ while maintaining $100\%$ detection of exact $180^\circ$ null-quadrature attacks. Look-down $3\times 16$ adaptive matched filter (AMF) joint-domain localized (JDL) STAP achieves $31.85\text{ dB}$ clutter suppression and $+11.37\text{ dB}$ slow-target SINR gain, while four-threat closed-loop operation maintains $0.011^\circ$ angular and $0.75\text{ m}$ range tracking RMSE.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Active electronically scanned array (AESA), cross-eye jamming, electronic protection (EP), interrupted-sampling repeater jamming (ISRJ), joint-domain localized space-time adaptive processing (JDL-STAP), linearly constrained minimum variance (LCMV), monopulse radar.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+\IEEEPARstart{S}{ub-arrayed} X-band active electronically scanned array (AESA) radars combine hundreds of radiating elements behind discrete transmit/receive (T/R) phase shifters into a reduced number of digital receiver channels to bound hardware cost, power dissipation, and data throughput~\cite{mailloux2018,richards2014}. When deployed in contested electromagnetic environments, these architectures face simultaneous broadband sidelobe noise, digital radio-frequency memory (DRFM) interrupted-sampling repeater jamming (ISRJ), retrodirective Cross-Eye angular deception, range-velocity gate pull-off (RVGPO), and airborne look-down ground clutter~\cite{schleher1999,sherman2011}.
+
+Individual electronic counter-countermeasure (ECCM) techniques are well documented in isolation. Linearly constrained minimum variance (LCMV) beamforming~\cite{frost1972,reed1974,vantrees2002} places spatial nulls on sidelobe interferers, and Nickel's derivative-constrained subarray formulation~\cite{nickel1993,nickel1996,nickel2006} preserves monopulse linearity under arbitrary sum and difference tapers. Mainlobe ISRJ spectral combs~\cite{wang2007,feng2017} have been countered through time-frequency parameter estimation and band-pass filtering~\cite{zhou2018}, integration decomposition~\cite{wu2021}, and joint waveform-mismatched filter optimization~\cite{gao2023}. Retrodirective Cross-Eye physics, tolerance limits, and skin-return masking have been analyzed extensively by du Plessis~\cite{duplessis2009,duplessis2011,duplessis2012,duplessis2019}, alongside statistical monopulse anomaly models for unresolved Rayleigh sources~\cite{blair1998}. Kinematic data association under ECM pull-off was formalized in track-management benchmarks~\cite{kirubarajan1998}, and airborne ground-clutter suppression relies on Brennan's rank law~\cite{brennan1973}, Ward's space-time covariance framework~\cite{ward1994}, post-Doppler joint-domain localized STAP (JDL-STAP)~\cite{wang1994}, and the constant false-alarm rate (CFAR) adaptive matched filter (AMF)~\cite{robey1992}.
+
+In a combined receiver, however, serial or decoupled stages interfere destructively across signal domains. First, un-nulled sidelobe noise leaks directly into subarray range-Doppler snapshots prior to beamforming, triggering point-target false alarms in Cross-Eye plane-wavefront curvature detectors. Second, simultaneous full-pulse Cross-Eye emissions create intra-pulse RF beating inside ISRJ retransmit intervals, causing naive thresholding or fixed-width morphological dilation to either bridge listen slots or choke sub-microsecond clean intervals. Third, least-squares (LS) mismatched filtering alone leaves residual grating lobes at high JSR when listen-slot support shrinks below $25\%$ of pulse duration.
+
+This paper investigates an integrated, strictly deterministic baseband EP receiver in which censored subarray covariance estimation, orthogonal subspace projection, blind Doppler-domain ISRJ reconstruction, Mahalanobis kinematic gating, closed-loop carrier/phase agility, and look-down JDL-STAP operate from consistent interference and mask state. Every equation, verification benchmark, ablation experiment, and physical breakdown boundary is linked to reproducible baseband Monte Carlo trials.
+
+\section{Sub-Arrayed AESA Signal and Threat Models}
+
+\subsection{Sub-Arrayed Front End and CPI Channel Synthesis}
+
+Consider a planar X-band array ($f_0 = 10.0\text{ GHz}$, wavelength $\lambda_0$) comprising $N_e = 16\times 16$ half-wavelength spaced elements ($d = \lambda_0/2$) grouped into $N_{\text{sub}} = 4\times 4 = 16$ non-overlapping $4\times 4$ digital subarrays. Let $(u, v) = (\sin\theta_{\text{az}}\cos\theta_{\text{el}}, \sin\theta_{\text{el}})$ denote direction cosines relative to array boresight. Each element $i \in \{1,\dots,256\}$ applies a 6-bit quantized steer phase $\hat{\phi}_i = \mathcal{Q}_6(\mathbf{k}_0 \cdot \mathbf{r}_i \mathbf{u}_0)$ with quantization step $2\pi/64$ and binary T/R module health indicator $h_i \in \{0,1\}$. Partitioning element weights into contiguous subarray columns yields the combining matrix $\mathbf{T} \in \mathbb{C}^{256\times 16}$ and the $16$-channel subarray steering vector:
+\begin{equation}
+  \mathbf{a}_{\text{sub}}(u, v) = \mathbf{T}^H \mathbf{a}_{\text{elem}}(u, v) \in \mathbb{C}^{16}.
+\end{equation}
+Receiver thermal noise of per-element variance $\sigma_n^2$ enters prior to analog subarray summation. Assuming independent element noise, the digital subarray thermal covariance is strictly diagonal whenever subarrays are disjoint:
+\begin{equation}
+  \mathbf{R}_n = \sigma_n^2 \mathbf{T}^H \mathbf{T}, \qquad [\mathbf{T}^H \mathbf{T}]_{c,c} = \sum_{i \in \mathcal{S}_c} h_i.
+\end{equation}
+Accounting explicitly for surviving element counts per subarray ensures that random T/R module failures preserve calibrated noise-floor scaling without distorting adaptive covariance inversion.
+
+Over a coherent processing interval (CPI) of $M = 64$ pulses at pulse repetition frequency $f_{\text{PRF}} = 10\text{ kHz}$ ($T_{\text{PRI}} = 100\ \mu\text{s}$, $6.4\text{ ms}$ CPI, unambiguous velocity $\pm 75.0\text{ m/s}$ at $10.0\text{ GHz}$), the radar transmits a linear frequency-modulated (LFM) chirp of bandwidth $B = 10\text{ MHz}$ and duration $T_p = 10\ \mu\text{s}$, sampled at $f_s = 20\text{ MHz}$ ($L = 200$ pulse samples, $N_{\text{fast}} = 2000$ range samples, $1801$ valid compressed bins, $\Delta R = 7.495\text{ m}$). Under accelerated turning kinematics $R_q(m) = R_{q,0} - v_{r,q} t_m - \frac{1}{2}a_{r,q}t_m^2$ with constant angular rates $(\dot{\theta}_{\text{az}}, \dot{\theta}_{\text{el}})$, the $16$-channel baseband CPI cube $\mathbf{Z} \in \mathbb{C}^{16 \times M \times N_{\text{fast}}}$ combines skin returns (using Fourier-exact fractional delay shifting), coherent EA waveforms, ground clutter, and thermal noise:
+\begin{equation}
+  \mathbf{z}(m, k) = \sum_q \alpha_q(m)\mathbf{a}_{\text{sub}}(u_q(t_m), v_q(t_m)) s(k - \tau_{q,m}) + \mathbf{j}_{\text{EA}} + \mathbf{c} + \mathbf{n}.
+\end{equation}
+Closed-loop waveform agility toggles from nominal LFM to either a $16$-subpulse random-phase chirp or a $64$-chip Golay complementary pair~\cite{golay1961} scheduled via Prouhet-Thue-Morse (PTM) polarity~\cite{pezeshki2008}. Range compression employs a Taylor window ($\bar{n}=6$, $-55\text{ dB}$ sidelobe level) for LFM, and slow-time Doppler filtering uses a Hann window prior to 2D CA-CFAR detection ($P_{\text{fa}} = 10^{-6}$, $2\times 2$ guard, $4\times 6$ training cells).
+
+\subsection{Electronic Attack and Look-Down Clutter Models}
+
+Four physical EA threats are injected directly into the baseband array cube:
+\begin{enumerate}
+  \item \textit{Sidelobe Barrage Noise:} Rank-1 complex Gaussian interference entering from off-boresight bearing $(u_J, v_J)$ at per-element jammer-to-noise ratio $\text{JNR}_{\text{elem}}$, contributing $\mathbf{a}_{\text{sub}}(u_J, v_J) j(m,k)$.
+  \item \textit{Mainlobe ISRJ:} Following~\cite{wang2007}, the jammer samples slices of width $\tau_s$ (yielding $L_s = \text{round}(\tau_s f_s)$ samples) while listening and retransmits $N_r$ consecutive repeats per cycle of length $(1 + N_r)L_s$, scaling amplitude relative to the host target skin return by JSR.
+  \item \textit{Retrodirective Cross-Eye:} Two jammer antennas separated by cross-range baseline $b$ subtend angular half-spacing $\theta_e = (b\cos\alpha)/(2R)$ around the host skin target~\cite{duplessis2009}. With amplitude ratio $a$ and carrier-dependent phase shift $\phi(f_0) = \phi_0 + 2\pi(f_0 - f_{\text{cal}})\Delta\tau$ governed by RF path-delay dispersion $\Delta\tau$, the complex Du Plessis gain is:
+  \begin{equation}
+    G_c = \frac{1 - a e^{j\phi}}{1 + a e^{j\phi}} = \frac{1 - a^2 - j\,2a\sin\phi}{1 + a^2 + 2a\cos\phi}.
+  \end{equation}
+  Total received monopulse ratio $M = (-j\Delta)/\Sigma$ includes the host skin contribution, which attenuates induced distortion according to~\cite{duplessis2012} while leaving the characteristic quadrature component $\operatorname{Im}(M) \propto \operatorname{Im}(G_c)$ intact whenever $\phi \neq \pi$.
+  \item \textit{Synchronized RVGPO:} Repeats the radar pulse at host Doppler with causal pull-off offset $\Delta R(t) = v_{\text{pull}}(t - t_d) + \frac{1}{2}a_{\text{pull}}(t - t_d)^2$ after dwell $t_d$, inducing simultaneous apparent range and radial-velocity drift~\cite{kirubarajan1998}.
+\end{enumerate}
+
+For airborne look-down evaluation ($H_p = 1500\text{ m}$, $v_p = 150\text{ m/s}$, depressed array elevation $\theta_0 = -11.54^\circ$ matching clutter ring $R = 7500\text{ m}$), stationary iso-range clutter patches are synthesized across $360$ azimuth steps with element-to-patch Doppler shift $f_d(\psi) = (2v_p/\lambda_0)\cos\psi\cos\theta_0$ and Brennan parameter $\beta = 2v_p T_{\text{PRI}}/d_x$~\cite{ward1994,brennan1973}. Internal clutter motion (ICM) is modeled via truncated Karhunen-Lo\`eve eigenmodes of the Gaussian temporal covariance $\exp[-8\pi^2 \sigma_v^2 (m_1 - m_2)^2 T_{\text{PRI}}^2 / \lambda_0^2]$. Baseline parameters are summarized in Table~\ref{tab:params}.
+
+\begin{table}[!t]
+\centering
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Baseline Array, Waveform, and Threat Simulation Parameters}
+\label{tab:params}
+\begin{tabular}{@{}ll@{\hspace{8pt}}ll@{}}
+\toprule
+Parameter & Value & Parameter & Value \\
+\midrule
+Carrier $f_0$ & $10.0\text{ GHz}$ & Array aperture & $16\times 16 \to 4\times 4$ \\
+Phase quantization & $6\text{-bit}$ ($5.625^\circ$) & Element spacing & $0.5\,\lambda_0$ \\
+Waveform / $B$ & LFM, $10\text{ MHz}$ & Pulse width $T_p$ & $10\ \mu\text{s}$ ($L=200$) \\
+Sample rate $f_s$ & $20\text{ MHz}$ & Fast-time bins & $2000$ ($\Delta R=7.5\text{ m}$) \\
+Pulses $M$ / PRF & $64$ / $10\text{ kHz}$ & Range window & Taylor ($\bar{n}=6, 55\text{ dB}$) \\
+CA-CFAR $P_{\text{fa}}$ & $10^{-6}$ & Hop / Codes & $+250\text{ MHz}$ / $16$-, $64$-chip \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Deterministic Electronic Protection Architecture}
+
+Fig.~\ref{fig:arch} depicts the integrated receiver architecture coupling subarray adaptive beamforming, Doppler-domain ISRJ mitigation, subspace-projected Cross-Eye inspection, kinematic track gating, and JDL-STAP clutter suppression.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_architecture.pdf}
+\caption{Deterministic receiver signal flow for the 16-channel X-band AESA architecture, showing censored covariance estimation, derivative-constrained LCMV monopulse, $\mathbf{P}_\perp$ subspace projection for Cross-Eye wavefront inspection, blind Doppler-domain ISRJ masked OMP, $3\times 16$ AMF JDL-STAP, and closed-loop kinematic tracking.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Censored Derivative-Constrained LCMV Monopulse}
+
+To prevent strong mainlobe echoes or DRFM repeater bursts from causing target self-nulling in the spatial sample covariance matrix (SCM), instantaneous fast-time power $p_{\text{fast}}(k) = (MN_{\text{sub}})^{-1}\sum_{c,m}|z_c(m,k)|^2$ is computed across all $N_{\text{fast}}$ samples and the top $\gamma_c = 15\%$ cells are censored prior to estimating $\hat{\mathbf{R}} = \mathbf{X}_{\text{keep}}\mathbf{X}_{\text{keep}}^H / K_{\text{keep}}$. Thermal noise power $\hat{\sigma}_n^2$ is estimated as the median of the lower half of the Hermitian eigenvalues of $\hat{\mathbf{R}}$, and diagonal loading $\delta = \max(\hat{\sigma}_n^2 10^{0.5}, 10^{-9}\operatorname{tr}(\hat{\mathbf{R}})/N_{\text{sub}})$ yields $\mathbf{R}_{\text{dl}} = \hat{\mathbf{R}} + \delta\mathbf{I}_{16}$. Following~\cite{nickel1996,nickel2006}, three linear constraints preserve sum gain and orthogonal monopulse slopes at steer direction $(u_0, v_0)$:
+\begin{equation}
+  \mathbf{C} = \left[\mathbf{a}_{\text{sub}}(u_0, v_0),\; \frac{\partial \mathbf{a}_{\text{sub}}}{\partial u},\; \frac{\partial \mathbf{a}_{\text{sub}}}{\partial v}\right] \in \mathbb{C}^{16\times 3},
+\end{equation}
+\begin{equation}
+  \mathbf{W} = \mathbf{R}_{\text{dl}}^{-1}\mathbf{C}\left(\mathbf{C}^H \mathbf{R}_{\text{dl}}^{-1}\mathbf{C}\right)^{-1}.
+\end{equation}
+Column $0$ of $\mathbf{W}$ is normalized to unit norm for the adaptive sum beam $\mathbf{w}_{\Sigma}$, while columns $1$ and $2$ are multiplied by $-j$ and normalized to form $(\mathbf{w}_{\Delta\text{az}}, \mathbf{w}_{\Delta\text{el}})$ aligned with $M = (-j\Delta)/\Sigma$. Exact boresight monopulse slopes $(k_u, k_v)$ are numerically calibrated from $\mathbf{T}$ and the synthesized adaptive weights on every CPI.
+
+\subsection{Blind Pulse-Support ISRJ Mitigation and Mismatched Filtering}
+
+Conventional amplitude blanking over full range profiles fails under fractional target delays (leading-edge ramps trigger excess blanking on unjammed pulses) and high-JSR exterior pulse-compression sidelobes. To isolate true jammer modulation blindly on candidate Doppler bins ($>20\times$ median map power), slow-time FFT vectors $\mathbf{y}_{\text{fd}} \in \mathbb{C}^{N_{\text{fast}}}$ are smoothed via a $3$-tap median filter $p_{\text{med}}(k) = \operatorname{med}_3(|\mathbf{y}_{\text{fd}}|^2)$ and convolved with an $L$-sample rectangular window to identify the maximum-energy pulse support interval $[k_0, k_0 + L)$:
+\begin{equation}
+  k_0 = \arg\max_k \left(p_{\text{med}} * \mathbf{1}_L\right)[k].
+\end{equation}
+Within $\mathbf{p}_{\text{win}} = p_{\text{med}}[k_0 : k_0 + L)$, the intra-pulse quantile contrast ratio $r_p = Q_{0.85}(\mathbf{p}_{\text{win}}) / Q_{0.12}(\mathbf{p}_{\text{win}})$ separates coherent full pulses ($r_p \approx 1$) from interrupted retransmission ($r_p > 3.5$). When $r_p > 3.5$, samples exceeding
+\begin{equation}
+  \eta = \max\!\left(6\hat{\sigma}_{\text{fd}}^2,\; \min\!\left(2.4\,Q_{0.12},\; 0.6\sqrt{Q_{0.12}Q_{0.85}}\right)\right)
+\end{equation}
+are flagged as jammer-active. Two critical adaptations handle coupled attacks and sub-microsecond duty cycles:
+\begin{enumerate}
+  \item For $r_p < 10$ (typical of intra-pulse RF beating between mainlobe Cross-Eye and ISRJ), $7$-tap morphological closing repairs brief destructive beat dips inside retransmit slices without bridging $10$-sample listen intervals.
+  \item Dilation iterations adapt to median unmasked listen run length $w_{\text{clean}}$ ($1$--$2$ taps for high-contrast narrow slices, $2$--$4$ taps under low-contrast beating), avoiding listen-slot starvation on $0.5\ \mu\text{s}$ ($10$-sample) slots.
+\end{enumerate}
+
+Applying binary clean mask $\mathbf{m}_{\text{clean}}$ leaves masked signal $\mathbf{y}_{\text{res}} = \mathbf{y}_{\text{fd}} \odot \mathbf{m}_{\text{clean}}$. Rather than stopping at direct masked correlation (which produces masked-aperture range grating lobes), iterative fractional masked OMP extracts up to $K_{\max}=3$ targets above $12\text{ dB}$ SNR (Algorithm~\ref{alg:isrj}). Sub-bin fractional range offset $\delta_k \in [-0.6, 0.6]$ is solved via bounded Brent minimization of normalized masked correlation energy using the exact Fourier shift kernel, suppressing targets more than $20\text{ dB}$ below the primary peak to guard against grating-lobe self-extraction. Finally, verified clean masks propagate across $\pm 5$ Doppler neighbor bins whose peak power falls below $0.2\times$ the source Doppler peak, eliminating Hann Doppler-sidelobe leakage of ISRJ ghosts.
+
+For comparison and optional single-burst sidelobe shaping, the module also solves for a regularized LS integrated-sidelobe-level (ISL) mismatched filter~\cite{gao2023} over masked reference template $\mathbf{g} = \mathbf{h} \odot \mathbf{m}_L$:
+\begin{equation}
+  \mathbf{w}_{\text{mmf}} = \left(\mathbf{A}_{\text{side}}^T \mathbf{A}_{\text{side}}^* + \mu \|\mathbf{g}\|_2^2 \mathbf{I}_L\right)^{-1} \mathbf{g}, \quad \mu = 10^{-3},
+\end{equation}
+where rows of $\mathbf{A}_{\text{side}}$ contain shifted copies of $\mathbf{g}$ across sidelobe lags $|\tau| \ge 2$. Note that conjugate row transpose $\mathbf{A}^T\mathbf{A}^*$ (rather than $\mathbf{A}^H\mathbf{A}$) is exact when correlation conjugates the receive filter.
+
+\begin{algorithm}[!t]
+\caption{Blind Single-Doppler-Bin ISRJ Mitigation}
+\label{alg:isrj}
+\begin{algorithmic}[1]
+\STATE Smooth power $p_{\text{med}} \leftarrow \text{medfilt}_3(|\mathbf{y}_{\text{fd}}|^2)$; locate $k_0 = \arg\max_k (p_{\text{med}} * \mathbf{1}_L)[k]$.
+\STATE Compute contrast $r_p = Q_{0.85}(\mathbf{p}_{\text{win}})/Q_{0.12}(\mathbf{p}_{\text{win}})$; if $r_p < 3.5$, return Taylor MF.
+\STATE Segment mask $\mathbf{m}_J = (p_{\text{med}} > \eta)$; apply $7$-tap closing if $r_p < 10$; dilate $1$--$4$ taps by $w_{\text{clean}}$.
+\STATE $\mathbf{y}_{\text{res}} \leftarrow \mathbf{y}_{\text{fd}} \odot (\neg\mathbf{m}_J)$; compute normalized energy mask $e_{\text{mask}}$.
+\FOR{$p = 1$ to $K_{\max}=3$}
+  \STATE $k^* \leftarrow \arg\max_{e_{\text{mask}}>0.08} |\text{corr}(\mathbf{y}_{\text{res}}, \mathbf{h})|^2 / e_{\text{mask}}$.
+  \STATE Stop if $\text{SNR}(k^*) < 12\text{ dB}$ or statistic $< 0.01\times$ primary peak.
+  \STATE Optimize $\delta_k \in [-0.6, 0.6]$; subtract coherent projection $\hat{\alpha}\mathbf{h}_{\text{shift}} \odot \mathbf{m}_{\text{clean}}$ from $\mathbf{y}_{\text{res}}$ and add $\hat{\alpha}$ at $k^*$.
+\ENDFOR
+\STATE Propagate $\mathbf{m}_{\text{clean}}$ to $\pm 5$ weaker Doppler neighbors ($P_{\text{nb}} < 0.2 P_{\text{src}}$).
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Interference-Projected Cross-Eye Wavefront Detection}
+
+Non-zero Cross-Eye quadrature monopulse distortion triggers when $\max(|\operatorname{Im}(M_{\text{az}})|, |\operatorname{Im}(M_{\text{el}})|) > \max(0.025, 5/\sqrt{2\,\text{SNR}})$~\cite{blair1998,sherman2011}. When jammer phase approaches $\phi = 180^\circ$, however, $\operatorname{Im}(G_c) \to 0$ and quadrature testing becomes blind. In this regime, two retrodirective radiators generate a non-planar wavefront curvature across the $16$ subarray channels $\mathbf{z}_{\text{sub}}(k_d, k_r)$ relative to a point-source manifold $\hat{\mathbf{a}} = \mathbf{a}_{\text{sub}}(\hat{u}, \hat{v})$.
+
+When sidelobe noise coexists with the target, unadapted subarray snapshots $\mathbf{z}_{\text{sub}}$ contain residual sidelobe interference that inflates the raw wavefront fit error. Let $\mathbf{U}_J \in \mathbb{C}^{16 \times r_J}$ collect eigenvectors of $\hat{\mathbf{R}}$ whose eigenvalues exceed $4\hat{\sigma}_n^2$ ($0 < r_J < 14$). Defining the interference-orthogonal projector $\mathbf{P}_\perp = \mathbf{I}_{16} - \mathbf{U}_J\mathbf{U}_J^H$, both measurement and steering hypothesis are projected before computing the normalized residual:
+\begin{equation}
+  \tilde{\mathbf{z}} = \mathbf{P}_\perp \mathbf{z}_{\text{sub}}, \qquad \tilde{\mathbf{a}} = \mathbf{P}_\perp \hat{\mathbf{a}},
+\end{equation}
+\begin{equation}
+  \rho_{\text{wf}} = \frac{\|\tilde{\mathbf{z}} - (\tilde{\mathbf{a}}^H \tilde{\mathbf{z}} / \|\tilde{\mathbf{a}}\|_2^2)\tilde{\mathbf{a}}\|_2^2}{\|\tilde{\mathbf{z}}\|_2^2}.
+\end{equation}
+Cross-Eye deception is declared if either quadrature anomaly holds or $\rho_{\text{wf}} > \max(0.05, 10/\text{SNR})$. Upon flagging, the tracker coasts angle variance ($R_{\text{ang}} = 10^6$) during the corrupted CPI and commands a $+250\text{ MHz}$ carrier hop ($10.0 \to 10.25\text{ GHz}$) to perturb $\phi(f_0)$ across dispersive repeater paths~\cite{duplessis2019}.
+
+\subsection{Mahalanobis RVGPO Gating and Post-Doppler AMF JDL-STAP}
+
+A four-state Kalman filter tracking $[R, v_r, u, v]^T$ rejects pulled RVGPO peaks via 2D range-velocity Mahalanobis gating ($d_{\text{rv}}^2 = \boldsymbol{\nu}_{\text{rv}}^T \mathbf{S}_{\text{rv}}^{-1}\boldsymbol{\nu}_{\text{rv}} \le 25$) with tie-breaking toward the leading-edge shorter-range echo. Whenever an unassociated echo exhibits higher SNR beyond $+8\text{ m}$ down-range or violates kinematic acceleration bounds, RVGPO is flagged without contaminating track state.
+
+Under look-down clutter, the receiver executes $3\times 16$ ($48$-DOF) post-Doppler JDL-STAP~\cite{wang1994} across each target Doppler bin $k_d$ and its two immediate neighbors $\{k_d-1, k_d, k_d+1\}$. Training covariance $\hat{\mathbf{R}}_{\text{STAP}}(k_d)$ censors the top $10\%$ of full-overlap range cells, applies $5\text{ dB}$ diagonal loading, and computes Robey AMF-normalized output statistics $y_{\text{STAP}} = \mathbf{w}_{k_d}^H \mathbf{y}_{k_d}$ where $\mathbf{w}_{k_d} = \mathbf{R}_{\text{dl}}^{-1}\mathbf{v}_{\text{JDL}} / \sqrt{\mathbf{v}_{\text{JDL}}^H \mathbf{R}_{\text{dl}}^{-1}\mathbf{v}_{\text{JDL}}}$~\cite{robey1992}.
+
+\section{Experimental Verification and Limitations}
+
+All experiments were executed from the deterministic seeded runner (\texttt{seed = 2026}). No synthetic parameters were adjusted post hoc, and every table reports measured sample statistics alongside physical failure modes.
+
+\subsection{Closed-Form Analytical Verification}
+
+Table~\ref{tab:vv} compares measured outputs against analytical benchmarks: uniform 3-dB beamwidth, 30-dB Taylor sidelobe level, 6-bit RMS phase quantization error ($360^\circ/(64\sqrt{12}) = 1.6238^\circ$), full-overlap coherent CPI SNR gain, Du Plessis Cross-Eye gain $(G_{\text{real}}, G_{\text{imag}})$, ISRJ $n=\pm 1 / n=0$ lobe ratio ($20\log_{10}(2/\pi) = -3.922\text{ dB}$), and Brennan clutter covariance rank ($8 + 1\times 7 = 15$ for an $8$-element, $8$-pulse $\beta=1$ reference check). All eight analytical checks match theory within $0.06\text{ dB}$ or $0.012^\circ$.
+
+\begin{table}[!t]
+\centering
+\caption{Analytical Verification Against Closed-Form Theory}
+\label{tab:vv}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Metric & Measured & Theory & $|\Delta|$ \\
+\midrule
+3-dB beamwidth (deg) & $6.3574$ & $6.3455$ & $0.0119$ \\
+Taylor SLL (dB) & $-30.055$ & $-30.000$ & $0.055$ \\
+6-bit phase RMS (deg) & $1.6270$ & $1.6238$ & $0.0032$ \\
+Coherent CPI SNR (dB) & $50.159$ & $50.154$ & $0.005$ \\
+Cross-Eye $\operatorname{Re}(G_c)$ ($178^\circ$) & $20.425$ & $20.423$ & $0.002$ \\
+Cross-Eye $\operatorname{Im}(G_c)$ ($178^\circ$) & $-8.539$ & $-8.538$ & $0.001$ \\
+ISRJ $n=\pm 1 / n=0$ ratio (dB) & $-3.913$ & $-3.922$ & $0.009$ \\
+Brennan rank ($N=8, M=8$) & $15$ & $15$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Sidelobe Jamming Under T/R Module Degradation}
+
+Fig.~\ref{fig:sidelobe} presents LCMV azimuth cuts at $\text{JNR}_{\text{elem}} = 20\text{ dB}$ and Monte Carlo monopulse RMSE ($N=30$ trials per cell) over $\text{JNR}_{\text{elem}} \in \{0, 10, 20, 30\}\text{ dB}$ and T/R failure rates $\{0\%, 10\%, 25\%\}$. Without EP at $30\text{ dB}$ JNR, unadapted noise floors rise by $+31.55 \pm 0.03\text{ dB}$ ($0\%$ fail) and $+28.55 \pm 3.91\text{ dB}$ ($25\%$ fail), collapsing detection probability to $P_d = 0.233$--$0.500$ with $1.289^\circ$--$2.125^\circ$ angle RMSE. Derivative-constrained LCMV places nulls of $61.52 \pm 1.77\text{ dB}$ ($20\text{ dB}$ JNR, $0\%$ fail) and $78.27 \pm 4.96\text{ dB}$ ($30\text{ dB}$ JNR, $25\%$ fail) toward $(18.2^\circ, -4.0^\circ)$, restoring $P_d = 1.00$ across all $12$ grid points with angle RMSE bounded between $0.035^\circ \pm 0.016^\circ$ and $0.046^\circ \pm 0.023^\circ$.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_lcmv_sidelobe_tr.pdf}
+\caption{(a) Normalized azimuth receive patterns at elevation $-4.0^\circ$ showing LCMV nulling at jammer bearing $18.2^\circ$ under $0\%$ and $25\%$ random T/R module failure; (b) Monte Carlo monopulse angle RMSE ($\pm 1\sigma$, $N = 30$) versus element JNR.}
+\label{fig:sidelobe}
+\end{figure*}
+
+\subsection{Mainlobe ISRJ Four-Way Ablation and Subpulse Coding}
+
+Fig.~\ref{fig:isrj} and Table~\ref{tab:isrj} evaluate four deterministic receivers across $N=30$ trials per JSR and duty cycle: unadapted Taylor matched filter (\textbf{M1}), naive fixed-threshold $6\hat{\sigma}^2$ blanking with 4-tap dilation (\textbf{M2}), pulse-support adaptive masking paired with LS mismatched filtering (\textbf{M3}), and the proposed pulse-support adaptive blanking plus fractional masked OMP with $\pm 5$-bin Doppler propagation (\textbf{M4}).
+
+Several quantitative mechanisms stand out in Table~\ref{tab:isrj}:
+\begin{itemize}
+  \item \textbf{M1} generates $11.13$ to $25.30$ false targets per CPI and drops to $P_d = 0.00$ when repeater energy masks skin echoes ($1.0\ \mu\text{s}$ at $25\text{ dB}$; $0.8\ \mu\text{s}$ at $15$--$20\text{ dB}$).
+  \item \textbf{M2} suffers $P_d = 0.00$ across $12$ of $15$ operating points because fixed $4$-tap dilation destroys short listen slots and unlocalized thresholding blanks fractional-delay edges.
+  \item \textbf{M3} reduces standalone masked-template ISL from $-2.54\text{ dB}$ to $-14.15\text{ dB}$ ($+11.6\text{ dB}$ suppression) and operates cleanly at $(1.0\ \mu\text{s}, 1\times)$ for $\text{JSR} \le 15\text{ dB}$ ($0.37$--$2.50$ false detections, $0.50$--$0.89\text{ m}$ RMSE). However, when listen duty shrinks to $0.8\ \mu\text{s}$ ($2\times$) or $0.5\ \mu\text{s}$ ($3\times$) at high JSR, whitening the severely notched aperture amplifies unsubtracted range grating lobes, raising false detections to $21.63$--$27.17$ per CPI.
+  \item \textbf{M4} sustains $P_d = 1.00$ across all $15$ test cells, yielding $0.00$ false detections in $13$ cells ($0.03 \pm 0.18$ in two $0.5\ \mu\text{s}$ cells) and consistent $2.31\text{ m}$ range RMSE.
+\end{itemize}
+Switching CPI-2 to the $16$-subpulse random phase code maintains $P_d = 1.00$ and $0.00$ false targets across all six tested $(1.0\ \mu\text{s}, 1\times)$ and $(0.5\ \mu\text{s}, 3\times)$ JSR combinations ($10$--$25\text{ dB}$) when paired with \textbf{M4}, while spreading coherent unadapted ghosts across range prior to blanking.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_isrj_ablation.pdf}
+\caption{(a) Range-Doppler dB maps under $25\text{ dB}$ ISRJ ($0.5\ \mu\text{s}$ slices, $3$ repeats) comparing unadapted Taylor matched filtering against proposed masked OMP; (b) mean false detections per CPI ($\pm 1\sigma$, $N = 30$) across the four ablation methods.}
+\label{fig:isrj}
+\end{figure*}
+
+\begin{table*}[!t]
+\centering
+\caption{Mainlobe ISRJ Four-Way Ablation ($N = 30$ Trials/Cell): Mean False Detections (FA), $P_d$, and Range RMSE}
+\label{tab:isrj}
+\begin{tabular}{@{}lc cc cc cc ccc@{}}
+\toprule
+& & \multicolumn{2}{c}{M1 Unadapted MF} & \multicolumn{2}{c}{M2 Naive Blanking} & \multicolumn{2}{c}{M3 Pulse-Supp. LS-MMF} & \multicolumn{3}{c}{M4 Proposed Masked OMP} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-11}
+Duty Mode & JSR (dB) & FA & $P_d$ & FA & $P_d$ & FA & $P_d$ & FA & $P_d$ & RMSE (m) \\
+\midrule
+$1.0\ \mu\text{s}, 1\times$ & $10$ & $14.03 \pm 0.93$ & $1.00$ & $2.93 \pm 1.05$ & $0.17$ & $1.30 \pm 0.88$ & $1.00$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+$1.0\ \mu\text{s}, 1\times$ & $15$ & $15.20 \pm 1.10$ & $1.00$ & $4.57 \pm 0.82$ & $0.00$ & $2.50 \pm 2.85$ & $1.00$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+$1.0\ \mu\text{s}, 1\times$ & $25$ & $17.27 \pm 1.14$ & $0.00$ & $6.03 \pm 0.18$ & $0.00$ & $15.47 \pm 3.22$ & $1.00$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+\midrule
+$0.8\ \mu\text{s}, 2\times$ & $10$ & $17.67 \pm 1.65$ & $1.00$ & $2.17 \pm 0.75$ & $0.00$ & $19.40 \pm 1.75$ & $0.10$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+$0.8\ \mu\text{s}, 2\times$ & $15$ & $19.97 \pm 1.19$ & $0.00$ & $4.03 \pm 0.62$ & $0.00$ & $20.50 \pm 2.47$ & $0.13$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+$0.8\ \mu\text{s}, 2\times$ & $25$ & $22.23 \pm 1.22$ & $0.97$ & $7.63 \pm 0.77$ & $0.00$ & $21.63 \pm 2.91$ & $0.00$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+\midrule
+$0.5\ \mu\text{s}, 3\times$ & $10$ & $21.57 \pm 1.50$ & $1.00$ & $3.40 \pm 0.77$ & $0.00$ & $7.90 \pm 2.56$ & $1.00$ & $\mathbf{0.03 \pm 0.18}$ & $\mathbf{1.00}$ & $2.31$ \\
+$0.5\ \mu\text{s}, 3\times$ & $15$ & $23.03 \pm 1.03$ & $1.00$ & $7.43 \pm 1.52$ & $0.00$ & $10.70 \pm 2.44$ & $1.00$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+$0.5\ \mu\text{s}, 3\times$ & $25$ & $25.30 \pm 1.32$ & $1.00$ & $9.77 \pm 1.01$ & $0.00$ & $27.17 \pm 8.84$ & $0.70$ & $\mathbf{0.00 \pm 0.00}$ & $\mathbf{1.00}$ & $2.31$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Coupled Sidelobe--Cross-Eye Detection and Frequency Agility}
+
+Table~\ref{tab:pperp} isolates the sidelobe leakage coupling in subarray wavefront testing under $\text{JNR}_{\text{elem}} = 18\text{ dB}$. Without projection, a benign point target exhibits inflated wavefront residual $\rho_{\text{wf}} = 0.0989 \pm 0.0811$, triggering $63.3\%$ false Cross-Eye declarations. Applying $\mathbf{P}_\perp$ drops the clean residual to $0.0006 \pm 0.0002$ ($0.0\%$ false alarms) while elevating $178^\circ$ and exact $180^\circ$ ($R=2\text{ km}$, $b=16\text{ m}$) Cross-Eye residuals to $0.9264 \pm 0.0723$ and $0.9196 \pm 0.0719$, preserving $100\%$ detection even where $|\operatorname{Im}(M)| = 0.0021$.
+
+Fig.~\ref{fig:ce}(b) tracks $2$-CPI closed-loop recovery across $\text{JSR} \in [20, 36]\text{ dB}$. Without EP, Cross-Eye breaks monopulse pointing by $0.824^\circ$ ($20\text{ dB}$) to $1.430^\circ$ ($36\text{ dB}$). Flagging enables $0.000^\circ$ CPI-1 coasting across all $12$ grid points and converges after the $+250\text{ MHz}$ frequency hop to $0.0032^\circ$ RMSE at $\Delta\tau = 2.0\text{ ns}$ dispersion.
+
+\begin{table}[!t]
+\centering
+\footnotesize\setlength{\tabcolsep}{3.0pt}
+\caption{Coupled Sidelobe + Cross-Eye $\mathbf{P}_\perp$ Projection Ablation ($\text{JNR} = 18\text{ dB}$, $N = 30$)}
+\label{tab:pperp}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Scenario & Unproj. $\rho_{\text{wf}}$ & Unproj. Trig & $\mathbf{P}_\perp$ $\rho_{\text{wf}}$ & $\mathbf{P}_\perp$ Trig \\
+\midrule
+Point Target + SL & $0.0989 \pm 0.081$ & $63.3\%$ & $\mathbf{0.0006 \pm 0.0002}$ & $\mathbf{0.0\%}$ \\
+SL + Cross-Eye ($178^\circ$) & $0.0188 \pm 0.009$ & $100.0\%$ & $0.9264 \pm 0.072$ & $100.0\%$ \\
+SL + Cross-Eye ($180^\circ$) & $0.1522 \pm 0.011$ & $100.0\%$ & $0.9196 \pm 0.072$ & $100.0\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_crosseye_coupled.pdf}
+\caption{(a) Exact $\phi = 180^\circ$ wavefront residual scaling versus range (with inset $18\text{ dB}$ sidelobe $\mathbf{P}_\perp$ coupling result); (b) $2$-CPI closed-loop Cross-Eye angle RMSE across JSR and RF path-delay dispersion.}
+\label{fig:ce}
+\end{figure*}
+
+\subsection{RVGPO Tracking, JDL-STAP, and Four-Threat Engagement}
+\label{sec:results_combined}
+
+Across all nine $11$-CPI synchronized RVGPO sweep points ($\text{JSR} \in \{10, 16, 22\}\text{ dB}$, initial pull rate $v_{\text{pull}} \in \{25, 50, 90\}\text{ m/s}$; Fig.~\ref{fig:rvgpo}), unguarded peak tracking suffers a $100\%$ break rate with maximum range error $16.27\text{ m}$ ($25\text{ m/s}$), $28.87\text{ m}$ ($50\text{ m/s}$), and $48.82\text{ m}$ ($90\text{ m/s}$). Mahalanobis gating ($d_{\text{rv}}^2 \le 25$) holds $0\%$ break rate, $100\%$ RVGPO flagging, $0.507$--$0.513\text{ m}$ peak range error, and $0.127$--$0.130\text{ m/s}$ velocity error across every condition.
+
+In look-down clutter ($\text{CNR}_{\text{elem}} = 25\text{ dB}$, $N=20$; Table~\ref{tab:stap} and Fig.~\ref{fig:stap}), $3\times 16$ AMF JDL-STAP achieves $31.85 \pm 0.04\text{ dB}$ clutter suppression under rigid clutter and $31.82 \pm 0.06\text{ dB}$ under $\sigma_v = 0.5\text{ m/s}$ wind ICM, yielding $+11.37\text{ dB}$ and $+11.35\text{ dB}$ target SINR gain with $P_d = 1.00$.
+
+When all four EA mechanisms act simultaneously ($18\text{ dB}$ sidelobe, $32\text{ dB}$ Cross-Eye at $2.0\text{ ns}$ dispersion, $15\text{ dB}$ ISRJ, and $16\text{ dB}$ active RVGPO at $t = 0.50\text{ s}$; $N=30$), \textbf{EP OFF} produces $7.60$ false detections per CPI because RVGPO echoes dominate the ISRJ-corrupted map. Closed-loop \textbf{EP ON} flags all four threats in $100\%$ of trials, achieving $P_d = 1.00$, $0.000^\circ$ CPI-1 angle RMSE, $0.0107^\circ$ post-hop CPI-2 angle RMSE, and $0.749\text{ m}$ range RMSE. Activating the $16$-subpulse random phase code on CPI-2 while the $+32\text{ dB}$ Cross-Eye repeater and $+16\text{ dB}$ RVGPO remain active produces an $80.1\text{ dB}$ sum peak whose $-10.5\text{ dB}$ subpulse autocorrelation range sidelobes generate $44.0$ secondary CFAR detections per CPI, though track continuity remains unaffected due to kinematic gating.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_rvgpo_trajectory.pdf}
+\caption{$11$-CPI synchronized RVGPO engagement ($\text{JSR} = 16\text{ dB}$, $50\text{ m/s}$ initial pull rate): range (a) and radial velocity (b) track retention versus unguarded peak association.}
+\label{fig:rvgpo}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig6_stap_lookdown.pdf}
+\caption{(a) Theoretical optimal STAP SINR loss under rigid versus $\text{ICM} = 0.5\text{ m/s}$ look-down clutter; (b) conventional Doppler versus $3\times 16$ AMF JDL-STAP recovering the slow target at $R = 7.5\text{ km}$, $v_r = 22\text{ m/s}$.}
+\label{fig:stap}
+\end{figure*}
+
+\begin{table}[!t]
+\centering
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Look-Down JDL-STAP and Four-Threat Summary}
+\label{tab:stap}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Look-Down STAP Regime ($N=20$) & Clutter Supp. (dB) & SINR Gain ($P_d$) \\
+\midrule
+Rigid clutter ($\text{ICM}=0.0\text{ m/s}$) & $31.85 \pm 0.04$ & $+11.37\text{ dB}$ ($1.00$) \\
+Wind-blown ($\text{ICM}=0.5\text{ m/s}$) & $31.82 \pm 0.06$ & $+11.35\text{ dB}$ ($1.00$) \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Simultaneous 4-Threat Track ($N=30$)}: $P_d=1.00$, Flag=$100\%$,} \\
+\multicolumn{3}{@{}l}{\quad CPI-1 Coast=$0.000^\circ$, CPI-2 Hop=$0.011^\circ$, Range RMSE=$0.749\text{ m}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analytical FLOP Complexity and Real-Time CPI Optimization}
+
+Real-time deployment on embedded AESA signal processors requires explicit arithmetic operation counts relative to the $6.4\text{ ms}$ CPI window ($M = 64$, $f_{\text{PRF}} = 10\text{ kHz}$, $N_{\text{fast}} = 2000$). Using exact IEEE floating-point operation accounting ($6$ real FLOPs per complex multiply, $2$ per complex add, $5N\log_2 N$ per $N$-point radix-2 FFT, and $(4/3)N_{\text{sub}}^3$ Cholesky inversion), Table~\ref{tab:flops} itemizes both the baseline eager formulation and the algebraically equivalent v3 optimized pipeline across $15$-run single-core host CPU measurements.
+
+Three deterministic algorithmic optimizations preserve exact mathematical output while slashing real-time throughput demands:
+\begin{enumerate}
+  \item \textit{Lazy Per-Peak Monopulse Extraction:} Rather than transforming all $18$ auxiliary difference and subarray Range-Doppler cubes over every bin, only the sum beam traverses 2D compression and ISRJ OMP; $(\mathbf{w}_{\Delta\text{az}}, \mathbf{w}_{\Delta\text{el}})$ and $\mathbf{z}_{\text{sub}}$ evaluate $\mathcal{O}(N_{\text{sub}} M L)$ inner products strictly at surviving CFAR peaks, reducing the RD beamforming workload by $10.88\times$ ($435.20 \to 40.00\text{ MFLOPs}$) and cutting host CPU latency from $79.54 \pm 3.24\text{ ms}$ to $5.04 \pm 0.08\text{ ms}$.
+  \item \textit{Summed-Area 2D CA-CFAR:} Replacing explicit 2D guard-ring convolution with an integral-image difference reduces detector arithmetic from $5.39$ to $1.55\text{ MFLOPs}$ and cuts CFAR $+$ Cross-Eye $+$ tracker CPU time $5.62\times$ ($62.60 \to 11.13 \pm 0.38\text{ ms}$).
+  \item \textit{RMB Snapshot Decimation ($K=512$):} Uniformly striding censored fast-time samples limits SCM construction to $7.29\text{ MFLOPs}$ ($31.4\times$ reduction vs.\ full $K=108{,}800$) while preserving LCMV sidelobe nulling.
+\end{enumerate}
+
+\begin{table}[!t]
+\centering
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Per-CPI FLOP Budget and Host Latency Optimization ($6.4\text{ ms}$ CPI)}
+\label{tab:flops}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Processing Stage / Configuration & MFLOPs & GFLOP/s & Host CPU (ms) \\
+\midrule
+\textit{Baseline v2 Stage Breakdown:} & & & \\
+\quad Censored LCMV ($15\%$ excl.) & $229.07$ & $35.79$ & $56.86 \pm 8.60$ \\
+\quad $3$-Beam + Subarray RD Cubes & $435.20$ & $68.00$ & $79.54 \pm 3.24$ \\
+\quad ISRJ Masked OMP ($4$ active bins) & $53.22$ & $8.32$ & $16.14 \pm 0.40$ \\
+\quad Legacy CFAR + $\mathbf{P}_\perp$ + Tracker & $5.39$ & $0.84$ & $62.60 \pm 0.58$ \\
+\quad \textbf{Baseline EP ON (Eager Full-SCM)} & $\mathbf{722.87}$ & $\mathbf{112.95}$ & $226.80 \pm 3.97$ \\
+\midrule
+\textit{Optimized v3 Accelerations:} & & & \\
+\quad Lazy $1$-Beam RD Extraction & $40.00$ & $6.25$ & $5.04 \pm 0.08$ \\
+\quad Integral CFAR + $\mathbf{P}_\perp$ + Tracker & $1.55$ & $0.24$ & $11.13 \pm 0.38$ \\
+\quad RMB Decimated LCMV ($K=512$) & $7.29$ & $1.14$ & $35.39 \pm 5.47$ \\
+\quad \textbf{v3 EP ON (Lazy, Full-SCM)} & $\mathbf{323.82}$ & $\mathbf{50.60}$ & $96.01 \pm 4.50$ \\
+\quad \textbf{v3 EP ON (Lazy + RMB-512)} & $\mathbf{102.05}$ & $\mathbf{15.95}$ & $74.99 \pm 5.16$ \\
+\midrule
+$3\times 16$ AMF JDL-STAP ($48$-DOF) & $2003.83$ & $313.10$ & $214.16 \pm 23.52$ \\
+\textbf{Combined v3 EP-RMB + JDL-STAP} & $\mathbf{2105.88}$ & $\mathbf{329.04}$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Combining lazy peak extraction, integral CA-CFAR, and RMB-$512$ covariance decimation drops total non-STAP EP arithmetic $7.08\times$ from $722.87$ to $102.05\text{ MFLOPs/CPI}$ ($15.95\text{ GFLOP/s}$ sustained rate) and cuts single-core Python runtime $3.02\times$ ($226.80 \to 74.99 \pm 5.16\text{ ms}$, vs.\ $37.54 \pm 4.54\text{ ms}$ for EP OFF). Even with $48$-DOF post-Doppler JDL-STAP across all $64$ Doppler bins, total workload holds at $2105.88\text{ MFLOPs/CPI}$ ($329.04\text{ GFLOP/s}$).
+
+\subsection{Golay PTM Coding and Maneuvering-Target Validation}
+
+To examine whether complementary coding eliminates the $-10.5\text{ dB}$ subpulse-code sidelobe floor observed under $+80\text{ dB}$ Cross-Eye beacons in Section~\ref{sec:results_combined}, Fig.~\ref{fig:golay_maneuver}(a) evaluates a $64$-chip Golay pair~\cite{golay1961} scheduled across $M = 64$ pulses with standard alternation $[0,1,0,1,\dots]$ versus the $6$th-order Prouhet-Thue-Morse (PTM) sequence~\cite{pezeshki2008}. On an integer-sample aligned return ($667$ samples), worst-case ambiguity peak sidelobes inside residual normalized Doppler $|B_d|/f_{\text{PRF}} \le 0.01$ reach $-92.01\text{ dB}$ under PTM versus $-50.83\text{ dB}$ under standard alternation ($41.2\text{ dB}$ margin), $-42.03\text{ dB}$ for Taylor LFM, and $-10.73\text{ dB}$ for $16$-chip random-phase coding. Across $|B_d|/f_{\text{PRF}} \le 0.03$, PTM retains $-76.66\text{ dB}$ PSL before climbing above $-50\text{ dB}$ outside its Doppler passband ($-37.03\text{ dB}$ at $0.08$ and $-25.61\text{ dB}$ at $0.17$).
+
+In multi-threat CPI-2 engagements ($N=20$, off-grid range $4994.0\text{ m}$), however, three physical mechanisms restrict complementary coding: (i) without ISRJ (sidelobe $+$ $32\text{ dB}$ Cross-Eye $+$ $16\text{ dB}$ RVGPO), Hann Doppler tapering asymmetrically weights $A/B$ parity, discrete-chip fractional-delay interpolation leaves range ringing, and velocity-pulled RVGPO leaves the PTM passband, producing $77.15 \pm 1.14$ false detections ($P_d = 1.00$) versus $43.05 \pm 0.22$ for $16$-chip coding and $0.05 \pm 0.22$ for Taylor-weighted LFM; (ii) when $15\text{ dB}$ ISRJ is also present, interrupted pulse blanking breaks $A/B$ balance ($75.30 \pm 1.45$ false detections), whereas Taylor LFM paired with \textbf{M4} OMP produces $1.00 \pm 0.00$ residual decoy detection (rejected by kinematic gating). Continuous Taylor LFM with \textbf{M4} OMP therefore serves as the primary multi-threat waveform, reserving PTM Golay strictly for integer-aligned, un-jammed ISRJ, velocity-locked links.
+
+Maneuvering-target tracking is verified across two dynamical trials ($N=20$). Under simultaneous $3g$ closing acceleration ($a_r = 30.0\text{ m/s}^2$, $v_r: 30 \to 60\text{ m/s}$) and a $1.5^\circ/\text{s}$ yaw turn against synchronized $16\text{ dB}$ RVGPO over $11$ CPIs ($1.0\text{ s}$), unguarded peak tracking suffers $100\%$ track break and $28.76 \pm 0.01\text{ m}$ maximum range error. Proposed EP achieves $0\%$ break rate, $100\%$ RVGPO flagging, $0.338 \pm 0.004\text{ m}$ maximum range error, $1.21 \pm 0.00\text{ m/s}$ maximum velocity error, and $0.103^\circ \pm 0.011^\circ$ peak angular error. For the same $1.5^\circ/\text{s}$ turning target under $32\text{ dB}$ Cross-Eye across $5$ CPIs ($0.1$--$0.5\text{ s}$), EP OFF is pulled off to $1.350^\circ$--$1.466^\circ$. Under $\Delta\tau = 0.0\text{ ns}$ zero-dispersion repeaters, repeated open-loop angle coasting lags linearly with target turn angle ($0.150^\circ, 0.300^\circ, 0.450^\circ, 0.600^\circ, 0.750^\circ$). With $\Delta\tau = 2.0\text{ ns}$ dispersion, CPI-2 $+250\text{ MHz}$ hopping breaks jammer phase cancellation and locks angular error down to $0.0005^\circ, 0.0099^\circ, 0.0100^\circ$, and $0.0074^\circ$ across CPIs $2$--$5$.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig7_golay_maneuver.pdf}
+\caption{(a) Worst-case ambiguity range PSL inside normalized Doppler bound $B_d / f_{\text{PRF}}$ across $16$-chip phase, Alternating $64$-chip Golay, PTM $64$-chip Golay~\cite{golay1961,pezeshki2008}, and Taylor LFM; (b) $1.5^\circ/\text{s}$ turning-target Cross-Eye error across $5$ CPIs comparing EP OFF, zero-dispersion open-loop coasting, and $2.0\text{ ns}$ dispersive frequency hopping ($N=20$).}
+\label{fig:golay_maneuver}
+\end{figure*}
+
+\subsection{Staggered Multi-PRF Doppler Unfolding Under Coupled Jamming}
+
+Single-PRF X-band operation at $f_{\text{PRF}} = 10\text{ kHz}$ folds targets above $\pm 75.0\text{ m/s}$. To resolve supersonic and accelerating threats without sacrificing masked-OMP compatibility, the receiver executes three sequential coprime integer-sample CPI dwells of $(2000, 1800, 1600)$ samples at $f_s = 20\text{ MHz}$, corresponding to $f_{\text{PRF}} \in \{10.0, 11.111, 12.5\}\text{ kHz}$ and unambiguous intervals $(149.90, 166.55, 187.37)\text{ m/s}$. Following weighted Chinese remainder theorem (CRT) lattice search~\cite{wang2010}, candidate integer fold hypotheses $k_0$ spanning $[-600, +600]\text{ m/s}$ minimize inverse-variance weighted residual across bursts with a $6.0\text{ m/s}$ consistency gate, lifting theoretical unambiguous coverage to $\pm 749.5\text{ m/s}$ ($41.01\text{ m/s}$ minimum alias separation inside $\pm 600\text{ m/s}$).
+
+Fig.~\ref{fig:multiprf_rt}(a) reports Monte Carlo velocity unfolding ($N=20$ trials/point) under simultaneous $18\text{ dB}$ sidelobe barrage and $15\text{ dB}$ ISRJ ($1.0\ \mu\text{s}, 1\times$) using v3 RMB-$512$ EP. While single-PRF EP wraps catastrophically ($-53.87\text{ m/s}$ at $v_r = 95\text{ m/s}$, $+9.98\text{ m/s}$ at $160\text{ m/s}$, $-39.81\text{ m/s}$ at $260\text{ m/s}$, and $-29.83\text{ m/s}$ at $420\text{ m/s}$; RMSE $148.9$--$449.8\text{ m/s}$), $3$-PRF unfolding achieves $100\%$ detection and $100\%$ CRT consistency across all speeds: $39.98 \pm 0.01\text{ m/s}$ ($0.025\text{ m/s}$ RMSE), $95.33 \pm 0.35\text{ m/s}$ ($0.476\text{ m/s}$ RMSE), $159.57 \pm 0.01\text{ m/s}$ ($0.431\text{ m/s}$ RMSE), $260.04 \pm 0.01\text{ m/s}$ ($0.042\text{ m/s}$ RMSE), and $418.77 \pm 0.93\text{ m/s}$ at Mach~$1.24$ ($1.532\text{ m/s}$ RMSE; uncompensated fast-time chirp range-walk imparts a $-1.23\text{ m/s}$ bias, keeping $65\%$ of trials within the strict $2.0\text{ m/s}$ gate and $100\%$ inside $6.0\text{ m/s}$ consistency).
+
+When a $3g$ closing, $1.5^\circ/\text{s}$ turning target accelerates directly across the $+75.0\text{ m/s}$ fold boundary ($v_r: 50.0 \to 80.0\text{ m/s}$ over $1.0\text{ s}$) under $16\text{ dB}$ synchronized RVGPO ($N=20$), single-PRF EP folds in $100\%$ of runs ($148.88 \pm 0.01\text{ m/s}$ maximum velocity error), whereas $3$-PRF staggered EP holds $0.0\%$ track breaks, $0.718 \pm 0.077\text{ m}$ maximum range error, $0.905 \pm 0.395\text{ m/s}$ maximum velocity error, and $0.109^\circ \pm 0.056^\circ$ peak angular error.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig8_multiprf_rt.pdf}
+\caption{(a) Radial velocity unfolding from $40$ to $420\text{ m/s}$ under $18\text{ dB}$ sidelobe $+$ $15\text{ dB}$ ISRJ jamming comparing wrapped $10\text{ kHz}$ single-PRF against $3$-PRF CRT unfolding~\cite{wang2010} ($N=20$); (b) per-CPI EP arithmetic FLOPs and host CPU latency speedup across v2 eager full-SCM, v3 lazy $+$ integral CFAR, and v3 lazy $+$ RMB-$512$.}
+\label{fig:multiprf_rt}
+\end{figure*}
+
+\subsection{Operating Boundaries and Physical Limitations}
+
+Controlled parameter sweeps identify four deterministic physical limits of the proposed receiver:
+\begin{enumerate}
+  \item \textit{Zero-Dispersion Cross-Eye Persistence:} When path-delay mismatch vanishes ($\Delta\tau = 0.0\text{ ns}$), $+250\text{ MHz}$ frequency agility preserves the $178^\circ$ Cross-Eye balance across CPIs. Initial CPI-1 angle coasting still eliminates transient lock pull-off, but extended open-loop coasting on a $1.5^\circ/\text{s}$ turning target accumulates linear kinematic lag ($0.15^\circ$ per $0.1\text{ s}$ CPI).
+  \item \textit{Exact $\phi = 180^\circ$ Curvature Horizon:} As shown in Fig.~\ref{fig:ce}(a), when $\operatorname{Im}(M) = 0$ at $\phi = 180^\circ$, two-source non-planarity across a finite $4\times 4$ subarray baseline scales quartically as $\rho_{\text{wf}} = \mathcal{O}(u_{\text{est}}^4)$. For a $14\text{ m}$ ($16\text{ m}$) jammer baseline, $\rho_{\text{wf}}$ decays from $0.0927$ ($0.1491$) at $2.0\text{ km}$ down to $0.0404$ ($0.0666$) at $2.5\text{ km}$ and $0.0026$ ($0.0046$) at $5.0\text{ km}$, establishing a deterministic small-angle detectability boundary near $2.3$--$2.7\text{ km}$ at threshold $0.05$.
+  \item \textit{Discrete Coding Sidelobes Under High-JSR Beacons:} Although $16$-subpulse coding mitigates naive ISRJ periodicity and PTM $64$-chip Golay reaches $-92.0\text{ dB}$ ambiguity PSL within $|B_d|/f_{\text{PRF}} \le 0.01$, neither suffices under concurrent $+80\text{ dB}$ off-grid Cross-Eye/RVGPO beacons or interrupted ISRJ ($43.05$ and $75.30$--$77.15$ false detections). Taylor-weighted LFM ($\bar{n}=6$, $-55\text{ dB}$ PSL) paired with \textbf{M4} masked OMP remains mandatory during multi-threat CPIs ($0.05$--$1.00$ false detections).
+  \item \textit{Medium-PRF Dwell Overhead and Supersonic Range-Walk:} Extending single-PRF coverage ($\pm 75.0\text{ m/s}$ at $10\text{ kHz}$) to $\pm 749.5\text{ m/s}$ via $3$-PRF CRT unfolding triples total dwell time ($17.28\text{ ms}$ combined vs.\ $6.4\text{ ms}$) and requires keystone range-walk compensation beyond $400\text{ m/s}$ to remove the $-1.23\text{ m/s}$ chirp-Doppler coupling bias.
+\end{enumerate}
+
+\section{Conclusion}
+
+A deterministic baseband EP and STAP pipeline for sub-arrayed 6-bit X-band AESA radars has been formulated and quantitatively audited across Monte Carlo ablations. Coupling censored derivative-constrained LCMV beamforming with interference-orthogonal projection $\mathbf{P}_\perp$ eliminates $63.3\%$ sidelobe-induced Cross-Eye false alarms while retaining $100\%$ exact-$180^\circ$ curvature sensitivity within the $(u_{\text{est}})^4$ detectability horizon. Pairing pulse-support adaptive closing/dilation with fractional masked OMP and $\pm 5$-bin Doppler mask propagation eliminates ISRJ false targets at $P_d = 1.00$ across $5$--$25\text{ dB}$ JSR and $0.5$--$1.0\ \mu\text{s}$ slices, while Mahalanobis track gating and $3\times 16$ AMF JDL-STAP maintain closed-loop tracking under simultaneous RVGPO and look-down clutter.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

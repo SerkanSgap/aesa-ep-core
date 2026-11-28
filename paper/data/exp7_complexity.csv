@@ -1,0 +1,7 @@
+stage,mflops,req_gflops_per_s_6p4ms,python_latency_mean_ms,python_latency_std_ms
+lcmv_censored,229.066,35.792,56.86,8.6
+monopulse_2d_rd,435.198,68.0,79.54,3.24
+isrj_masked_omp,53.215,8.315,16.14,0.4
+cfar_crosseye_tracker,5.387,0.842,11.13,0.38
+ep_on_end_to_end,722.867,112.948,96.01,4.5
+jdl_stap_48dof,2003.829,313.098,214.16,23.52

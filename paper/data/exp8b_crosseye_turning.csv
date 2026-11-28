@@ -1,0 +1,11 @@
+mode,cpi,t_s,true_az_deg,ang_err_mean_deg,ang_err_std_deg,ep_off_ang_mean_deg,ep_off_ang_std_deg
+ep_on_0ns_coast,1,0.1,0.15,0.15,0.0,,
+ep_on_0ns_coast,2,0.2,0.3,0.3,0.0,,
+ep_on_0ns_coast,3,0.3,0.45,0.45,0.0,,
+ep_on_0ns_coast,4,0.4,0.6,0.6,0.0,,
+ep_on_0ns_coast,5,0.5,0.75,0.75,0.0,,
+ep_on_2ns_hop,1,0.1,0.15,0.15,0.0,1.3501,0.0051
+ep_on_2ns_hop,2,0.2,0.3,0.0005,0.0002,1.3717,0.006
+ep_on_2ns_hop,3,0.3,0.45,0.0099,0.0003,1.4008,0.0074
+ep_on_2ns_hop,4,0.4,0.6,0.01,0.0003,1.4306,0.0072
+ep_on_2ns_hop,5,0.5,0.75,0.0074,0.0003,1.466,0.0061

@@ -326,6 +326,11 @@ class VectorCanvas:
             tx = x
             ty = py - offset
             tm = f"0 1 -1 0 {tx:.2f} {ty:.2f}"
+        elif abs(rotate_deg - 90.0) < 1.0:
+            # Rotate -90 deg CW in PDF coords so text reads top-to-bottom
+            tx = x
+            ty = py + offset
+            tm = f"0 -1 1 0 {tx:.2f} {ty:.2f}"
         else:
             tx = x - offset
             ty = py

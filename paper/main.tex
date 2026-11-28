@@ -56,7 +56,10 @@ Accounting explicitly for surviving element counts per subarray ensures that ran
 
 Over a coherent processing interval (CPI) of $M = 64$ pulses at pulse repetition frequency $f_{\text{PRF}} = 10\text{ kHz}$ ($T_{\text{PRI}} = 100\ \mu\text{s}$, $6.4\text{ ms}$ CPI, unambiguous velocity $\pm 75.0\text{ m/s}$ at $10.0\text{ GHz}$), the radar transmits a linear frequency-modulated (LFM) chirp of bandwidth $B = 10\text{ MHz}$ and duration $T_p = 10\ \mu\text{s}$, sampled at $f_s = 20\text{ MHz}$ ($L = 200$ pulse samples, $N_{\text{fast}} = 2000$ range samples, $1801$ valid compressed bins, $\Delta R = 7.495\text{ m}$). Under accelerated turning kinematics $R_q(m) = R_{q,0} - v_{r,q} t_m - \frac{1}{2}a_{r,q}t_m^2$ with constant angular rates $(\dot{\theta}_{\text{az}}, \dot{\theta}_{\text{el}})$, the $16$-channel baseband CPI cube $\mathbf{Z} \in \mathbb{C}^{16 \times M \times N_{\text{fast}}}$ combines skin returns (using Fourier-exact fractional delay shifting), coherent EA waveforms, ground clutter, and thermal noise:
 \begin{equation}
-  \mathbf{z}(m, k) = \sum_q \alpha_q(m)\mathbf{a}_{\text{sub}}(u_q(t_m), v_q(t_m)) s(k - \tau_{q,m}) + \mathbf{j}_{\text{EA}} + \mathbf{c} + \mathbf{n}.
+\begin{aligned}
+  \mathbf{z}(m, k) = &\sum_q \alpha_q(m)\mathbf{a}_{\text{sub}}\!\left(u_q(t_m), v_q(t_m)\right) s(k - \tau_{q,m}) \\
+  &+ \mathbf{j}_{\text{EA}} + \mathbf{c} + \mathbf{n}.
+\end{aligned}
 \end{equation}
 Closed-loop waveform agility toggles from nominal LFM to either a $16$-subpulse random-phase chirp or a $64$-chip Golay complementary pair~\cite{golay1961} scheduled via Prouhet-Thue-Morse (PTM) polarity~\cite{pezeshki2008}. Range compression employs a Taylor window ($\bar{n}=6$, $-55\text{ dB}$ sidelobe level) for LFM, and slow-time Doppler filtering uses a Hann window prior to 2D CA-CFAR detection ($P_{\text{fa}} = 10^{-6}$, $2\times 2$ guard, $4\times 6$ training cells).
 
@@ -269,16 +272,16 @@ Fig.~\ref{fig:ce}(b) tracks $2$-CPI closed-loop recovery across $\text{JSR} \in 
 
 \begin{table}[!t]
 \centering
-\footnotesize\setlength{\tabcolsep}{3.0pt}
+\footnotesize\setlength{\tabcolsep}{2.2pt}
 \caption{Coupled Sidelobe + Cross-Eye $\mathbf{P}_\perp$ Projection Ablation ($\text{JNR} = 18\text{ dB}$, $N = 30$)}
 \label{tab:pperp}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Scenario & Unproj. $\rho_{\text{wf}}$ & Unproj. Trig & $\mathbf{P}_\perp$ $\rho_{\text{wf}}$ & $\mathbf{P}_\perp$ Trig \\
+Scenario & Unproj.\ $\rho_{\text{wf}}$ & Unproj.\ Trig & $\mathbf{P}_\perp\ \rho_{\text{wf}}$ & $\mathbf{P}_\perp$ Trig \\
 \midrule
-Point Target + SL & $0.0989 \pm 0.081$ & $63.3\%$ & $\mathbf{0.0006 \pm 0.0002}$ & $\mathbf{0.0\%}$ \\
-SL + Cross-Eye ($178^\circ$) & $0.0188 \pm 0.009$ & $100.0\%$ & $0.9264 \pm 0.072$ & $100.0\%$ \\
-SL + Cross-Eye ($180^\circ$) & $0.1522 \pm 0.011$ & $100.0\%$ & $0.9196 \pm 0.072$ & $100.0\%$ \\
+Point + SL & $0.099 \pm 0.081$ & $63.3\%$ & $\mathbf{0.0006 \pm 0.0002}$ & $\mathbf{0.0\%}$ \\
+SL + CE ($178^\circ$) & $0.019 \pm 0.009$ & $100.0\%$ & $0.926 \pm 0.072$ & $100.0\%$ \\
+SL + CE ($180^\circ$) & $0.152 \pm 0.011$ & $100.0\%$ & $0.920 \pm 0.072$ & $100.0\%$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -344,29 +347,29 @@ Three deterministic algorithmic optimizations preserve exact mathematical output
 
 \begin{table}[!t]
 \centering
-\footnotesize\setlength{\tabcolsep}{3.5pt}
+\footnotesize\setlength{\tabcolsep}{2.4pt}
 \caption{Per-CPI FLOP Budget and Host Latency Optimization ($6.4\text{ ms}$ CPI)}
 \label{tab:flops}
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Processing Stage / Configuration & MFLOPs & GFLOP/s & Host CPU (ms) \\
+Stage / Configuration & MFLOPs & GFLOP/s & Host CPU (ms) \\
 \midrule
-\textit{Baseline v2 Stage Breakdown:} & & & \\
+\textit{Baseline v2 Breakdown:} & & & \\
 \quad Censored LCMV ($15\%$ excl.) & $229.07$ & $35.79$ & $56.86 \pm 8.60$ \\
-\quad $3$-Beam + Subarray RD Cubes & $435.20$ & $68.00$ & $79.54 \pm 3.24$ \\
-\quad ISRJ Masked OMP ($4$ active bins) & $53.22$ & $8.32$ & $16.14 \pm 0.40$ \\
-\quad Legacy CFAR + $\mathbf{P}_\perp$ + Tracker & $5.39$ & $0.84$ & $62.60 \pm 0.58$ \\
-\quad \textbf{Baseline EP ON (Eager Full-SCM)} & $\mathbf{722.87}$ & $\mathbf{112.95}$ & $226.80 \pm 3.97$ \\
+\quad $3$-Beam + Subarray RD & $435.20$ & $68.00$ & $79.54 \pm 3.24$ \\
+\quad ISRJ Masked OMP ($4$ bins) & $53.22$ & $8.32$ & $16.14 \pm 0.40$ \\
+\quad Legacy CFAR + $\mathbf{P}_\perp$ + Trk & $5.39$ & $0.84$ & $62.60 \pm 0.58$ \\
+\quad \textbf{Baseline EP ON (Eager)} & $\mathbf{722.87}$ & $\mathbf{112.95}$ & $226.80 \pm 3.97$ \\
 \midrule
 \textit{Optimized v3 Accelerations:} & & & \\
-\quad Lazy $1$-Beam RD Extraction & $40.00$ & $6.25$ & $5.04 \pm 0.08$ \\
-\quad Integral CFAR + $\mathbf{P}_\perp$ + Tracker & $1.55$ & $0.24$ & $11.13 \pm 0.38$ \\
-\quad RMB Decimated LCMV ($K=512$) & $7.29$ & $1.14$ & $35.39 \pm 5.47$ \\
+\quad Lazy $1$-Beam RD Extract. & $40.00$ & $6.25$ & $5.04 \pm 0.08$ \\
+\quad Integral CFAR + $\mathbf{P}_\perp$ + Trk & $1.55$ & $0.24$ & $11.13 \pm 0.38$ \\
+\quad RMB LCMV ($K=512$) & $7.29$ & $1.14$ & $35.39 \pm 5.47$ \\
 \quad \textbf{v3 EP ON (Lazy, Full-SCM)} & $\mathbf{323.82}$ & $\mathbf{50.60}$ & $96.01 \pm 4.50$ \\
 \quad \textbf{v3 EP ON (Lazy + RMB-512)} & $\mathbf{102.05}$ & $\mathbf{15.95}$ & $74.99 \pm 5.16$ \\
 \midrule
 $3\times 16$ AMF JDL-STAP ($48$-DOF) & $2003.83$ & $313.10$ & $214.16 \pm 23.52$ \\
-\textbf{Combined v3 EP-RMB + JDL-STAP} & $\mathbf{2105.88}$ & $\mathbf{329.04}$ & --- \\
+\textbf{v3 EP-RMB + JDL-STAP} & $\mathbf{2105.88}$ & $\mathbf{329.04}$ & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -415,7 +418,7 @@ Controlled parameter sweeps identify four deterministic physical limits of the p
 
 \section{Conclusion}
 
-A deterministic baseband EP and STAP pipeline for sub-arrayed 6-bit X-band AESA radars has been formulated and quantitatively audited across Monte Carlo ablations. Coupling censored derivative-constrained LCMV beamforming with interference-orthogonal projection $\mathbf{P}_\perp$ eliminates $63.3\%$ sidelobe-induced Cross-Eye false alarms while retaining $100\%$ exact-$180^\circ$ curvature sensitivity within the $(u_{\text{est}})^4$ detectability horizon. Pairing pulse-support adaptive closing/dilation with fractional masked OMP and $\pm 5$-bin Doppler mask propagation eliminates ISRJ false targets at $P_d = 1.00$ across $5$--$25\text{ dB}$ JSR and $0.5$--$1.0\ \mu\text{s}$ slices, while Mahalanobis track gating and $3\times 16$ AMF JDL-STAP maintain closed-loop tracking under simultaneous RVGPO and look-down clutter.
+A deterministic baseband EP and STAP pipeline for sub-arrayed 6-bit X-band AESA radars has been formulated and quantitatively audited across Monte Carlo ablations. Coupling censored derivative-constrained LCMV beamforming with interference-orthogonal projection $\mathbf{P}_\perp$ eliminates $63.3\%$ sidelobe-induced Cross-Eye false alarms while retaining $100\%$ exact-$180^\circ$ curvature sensitivity within the $(u_{\text{est}})^4$ detectability horizon. Pairing pulse-support adaptive closing/dilation with fractional masked OMP and $\pm 5$-bin Doppler mask propagation eliminates ISRJ false targets at $P_d = 1.00$ across $5$--$25\text{ dB}$ JSR and $0.5$--$1.0\ \mu\text{s}$ slices, while Mahalanobis track gating and $3\times 16$ AMF JDL-STAP maintain closed-loop tracking under simultaneous RVGPO and look-down clutter. Lazy peak monopulse extraction, integral-image CA-CFAR, and RMB-$512$ snapshot decimation cut non-STAP EP arithmetic $7.08\times$ to $102.05\text{ MFLOPs/CPI}$ ($15.95\text{ GFLOP/s}$), while $3$-PRF CRT unfolding, Keystone RCM compensation ($+5.03\text{ dB}$ gain), and $6$-state angular-rate tracking ($3.90\times$ coast-lag reduction) extend coverage across supersonic blind-speed crossings and zero-dispersion turning maneuvers.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

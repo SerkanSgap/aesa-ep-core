@@ -76,11 +76,11 @@ def build_fig1_architecture(out_dir: Path) -> None:
     # JDL-STAP to CA-CFAR (routed neatly below main line at y=74)
     c.polyline([92, 100, 100, 320, 320, 326], [107, 107, 74, 74, 54, 54], color=TEAL, width=0.8, dash=(3.0, 2.0))
     c.arrow(319, 54, 326, 54, color=TEAL, width=0.8)
-    c.text(205, 71.5, "Look-down AMF RD map bypass", size=6.2, anchor="middle", color=TEAL)
+    c.text(235, 70.5, "Look-down AMF RD bypass", size=6.0, anchor="middle", color=TEAL)
 
     # LCMV cov -> P_perp -> Cross-Eye -> CA-CFAR / Tracker
     c.arrow(154, 64, 154, 86, color=GREEN)
-    c.text(158, 78, "R_hat", size=6.2, color=GREEN)
+    c.text(158, 82, "R_hat", size=6.0, color=GREEN)
     c.arrow(200, 107, 216, 107, color=CRIMSON)
     c.arrow(368, 64, 368, 86, color=CRIMSON)
     c.polyline([310, 318, 318, 368], [107, 107, 146, 146], color=CRIMSON, width=0.8)
@@ -95,7 +95,7 @@ def build_fig1_architecture(out_dir: Path) -> None:
     # Route up to Tx side of Subarray Front End cleanly along left margin x=5
     c.polyline([326, 318, 4, 4, 10], [116, 174, 174, 43, 43], color=AMBER, width=0.95, dash=(4.0, 2.0))
     c.arrow(4, 43, 10, 43, color=AMBER)
-    c.text(185, 184, "Next-CPI Waveform & Carrier Agility Commands (f0 Hop, 16-Subpulse Code, Sidelobe Wait)", size=6.7, anchor="middle", color=AMBER)
+    c.text(190, 184, "Next-CPI Waveform & Agility Commands (f0 Hop, 16-Subpulse Code, 3-PRF Stagger, Golay)", size=6.6, anchor="middle", color=AMBER)
 
     c.save_pair(out_dir / "fig1_architecture")
 
@@ -467,7 +467,7 @@ def build_fig8_multiprf_rt(v3_data: dict, comp_data: dict, out_dir: Path) -> Non
     ms_v3_lazy = float(comp_data["timings_ms"]["ep_on_end_to_end"]["mean"])
     ms_v3_rmb = float(comp_data["timings_ms"]["ep_on_rmb512_fast"]["mean"])
 
-    ax2 = Axes2D(c, 294, 24, 190, 132, (0.0, 3.0), (0.0, 800.0))
+    ax2 = Axes2D(c, 294, 24, 178, 132, (0.0, 3.0), (0.0, 800.0))
     ax2.draw_frame("(b) EP Arithmetic & Host Latency Speedup", "", "EP Workload (MFLOPs / CPI)", [], [0, 200, 400, 600, 800])
     cats = ["v2 Full-SCM", "v3 Lazy+CFAR", "v3 + RMB-512"]
     xs_c = [0.5, 1.5, 2.5]
@@ -481,22 +481,22 @@ def build_fig8_multiprf_rt(v3_data: dict, comp_data: dict, out_dir: Path) -> Non
         y0 = ax2.sy(0.0)
         y_mf = ax2.sy(mf)
         y_ms = ax2.sy(min(790.0, tms * ms_scale))
-        c.rect(cx - 21.0, y_mf, 19.0, y0 - y_mf, fill=NAVY, stroke="#0F172A", stroke_width=0.5)
-        c.rect(cx + 2.0, y_ms, 19.0, y0 - y_ms, fill=TEAL, stroke="#0F172A", stroke_width=0.5)
-        c.text(cx - 11.5, y_mf - 3.0, f"{mf:.0f}", size=6.1, anchor="middle", bold=True, color=NAVY)
-        c.text(cx + 11.5, y_ms - 3.0, f"{tms:.0f}ms", size=6.1, anchor="middle", bold=True, color=TEAL)
+        c.rect(cx - 20.0, y_mf, 18.0, y0 - y_mf, fill=NAVY, stroke="#0F172A", stroke_width=0.5)
+        c.rect(cx + 2.0, y_ms, 18.0, y0 - y_ms, fill=TEAL, stroke="#0F172A", stroke_width=0.5)
+        c.text(cx - 11.0, y_mf - 3.0, f"{mf:.0f}", size=6.1, anchor="middle", bold=True, color=NAVY)
+        c.text(cx + 11.0, y_ms - 3.0, f"{tms:.0f}ms", size=6.1, anchor="middle", bold=True, color=TEAL)
 
-    # Right-axis CPU ms ticks
+    # Right-axis CPU ms ticks and vertically rotated axis title safely inside 516 pt canvas
     for tv in (0, 125, 250):
         yy = ax2.sy(tv * ms_scale)
         c.text(ax2.x + ax2.w + 4.0, yy + 2.5, f"{tv}", size=6.6, anchor="start", color=TEAL)
-    c.text(ax2.x + ax2.w + 21.0, ax2.y + 0.5 * ax2.h, "Host CPU Latency (ms)", size=7.2, anchor="middle", rotate_deg=90.0, color=TEAL)
+    c.text(ax2.x + ax2.w + 29.0, ax2.y + 0.5 * ax2.h, "Host CPU Latency (ms)", size=7.2, anchor="middle", rotate_deg=90.0, color=TEAL)
 
-    c.rect(ax2.x + 88, ax2.y + 5, 96, 25, fill="#FFFFFF", stroke="#CBD5E1", stroke_width=0.6)
-    c.rect(ax2.x + 93, ax2.y + 10, 9, 6, fill=NAVY, stroke="#0F172A", stroke_width=0.4)
-    c.text(ax2.x + 105, ax2.y + 15.5, "MFLOPs / CPI", size=6.3, color="#0F172A")
-    c.rect(ax2.x + 93, ax2.y + 20, 9, 6, fill=TEAL, stroke="#0F172A", stroke_width=0.4)
-    c.text(ax2.x + 105, ax2.y + 25.5, "Host CPU (ms)", size=6.3, color=TEAL)
+    c.rect(ax2.x + 80, ax2.y + 5, 93, 25, fill="#FFFFFF", stroke="#CBD5E1", stroke_width=0.6)
+    c.rect(ax2.x + 85, ax2.y + 10, 9, 6, fill=NAVY, stroke="#0F172A", stroke_width=0.4)
+    c.text(ax2.x + 97, ax2.y + 15.5, "MFLOPs / CPI", size=6.3, color="#0F172A")
+    c.rect(ax2.x + 85, ax2.y + 20, 9, 6, fill=TEAL, stroke="#0F172A", stroke_width=0.4)
+    c.text(ax2.x + 97, ax2.y + 25.5, "Host CPU (ms)", size=6.3, color=TEAL)
 
     c.save_pair(out_dir / "fig8_multiprf_rt")
 

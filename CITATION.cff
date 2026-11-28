@@ -3,9 +3,13 @@ title: "Deterministic Electronic Protection for Sub-Arrayed X-Band AESA Radars U
 message: "If you use this software or benchmark results, please cite it using the metadata below."
 type: software
 authors:
-  - family-names: K.
-    given-names: Serkan
-version: 0.4.0
+  - family-names: "Yanıklar"
+    given-names: "Doğukan Serkan"
+    email: "serkanyaniklar@outlook.com"
+    orcid: "https://orcid.org/0009-0000-4439-9234"
+repository-code: "https://github.com/SerkanSgap/aesa-ep-core"
+url: "https://github.com/SerkanSgap/aesa-ep-core"
+version: 0.4.1
 date-released: "2026-11-28"
 license: MIT
 keywords:

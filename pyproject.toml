@@ -4,16 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aesa-ep-core"
-version = "0.4.0"
+version = "0.4.1"
 description = "Deterministic baseband signal processing, electronic protection (EP/ECCM), and STAP engine for sub-arrayed X-band AESA radar."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "Serkan K." }]
+authors = [{ name = "Doğukan Serkan Yanıklar", email = "serkanyaniklar@outlook.com" }]
 dependencies = [
   "numpy>=1.26",
   "scipy>=1.11",
 ]
+
+[project.urls]
+Repository = "https://github.com/SerkanSgap/aesa-ep-core"
 
 [tool.setuptools.packages.find]
 where = ["src"]

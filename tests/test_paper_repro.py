@@ -47,7 +47,7 @@ class PaperReproTestSuite(unittest.TestCase):
         bib = (PAPER_DIR / "references.bib").read_text(encoding="utf-8")
 
         bib_keys = set(re.findall(r"@\w+\s*\{\s*([^,\s]+)\s*,", bib))
-        self.assertGreaterEqual(len(bib_keys), 28)
+        self.assertGreaterEqual(len(bib_keys), 29)
 
         cited_keys: set[str] = set()
         for grp in re.findall(r"\\cite\{([^}]+)\}", tex):
@@ -182,6 +182,9 @@ class PaperReproTestSuite(unittest.TestCase):
         v3 = json.loads((PAPER_DIR / "data" / "exp9_v3_multiprf.json").read_text(encoding="utf-8"))
         self.assertIn("meta", v3)
         self.assertAlmostEqual(float(v3["part9b_blind_speed_crossing"]["multiprf_break_rate"]), 0.0, places=3)
+        self.assertGreater(float(v3["part9c_keystone_rcm"]["keystone_gain_db"]), 3.0)
+        c5 = next(r for r in v3["part9d_sixstate_crosseye"] if r["cpi"] == 5)
+        self.assertLess(float(c5["state6_ang_err_mean_deg"]), float(c5["state4_ang_err_mean_deg"]) * 0.4)
 
         tgz = PAPER_DIR / "aesa_ep_core_ieee_submission.tar.gz"
         self.assertTrue(tgz.exists(), f"Missing Overleaf submission tarball: {tgz}")

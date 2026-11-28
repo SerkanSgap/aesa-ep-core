@@ -33,8 +33,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from aesa_ep.array import build_subarray_matrix  # noqa: E402
+from aesa_ep.channel import synthesize_cpi  # noqa: E402
 from aesa_ep.config import ArrayConfig, RadarConfig, TargetState, WaveformConfig  # noqa: E402
 from aesa_ep.ea import (  # noqa: E402
+    CrossEyeConfig,
     ISRJConfig,
     JammerScenario,
     RVGPOConfig,
@@ -43,7 +45,8 @@ from aesa_ep.ea import (  # noqa: E402
 )
 from aesa_ep.ep import EPConfig  # noqa: E402
 from aesa_ep.geometry import azel_to_uv, uv_to_azel  # noqa: E402
-from aesa_ep.multiprf import StaggeredPRFConfig, run_staggered_prf_dwell  # noqa: E402
+from aesa_ep.multiprf import StaggeredPRFConfig, keystone_compensate, run_staggered_prf_dwell  # noqa: E402
+from aesa_ep.processing import range_doppler_map  # noqa: E402
 from aesa_ep.tracker import Detection, KinematicEPTracker, extract_detections  # noqa: E402
 from aesa_ep.waveform import generate_pulse  # noqa: E402
 
@@ -261,8 +264,137 @@ def _worker_9b_crossing(args: tuple[int, int]) -> dict[str, Any]:
     }
 
 
+def _worker_9c_keystone(args: tuple[int, int]) -> dict[str, Any]:
+    """Benchmark wideband supersonic RCM compensation via Keystone Transform."""
+    n_trials, seed = args
+    rng = np.random.default_rng(seed)
+    arr = ArrayConfig(f0_hz=10.0e9, phase_bits=None, taper="uniform")
+    wf = WaveformConfig(bandwidth_hz=80.0e6, pulse_width_s=4.0e-6, fs_hz=100.0e6, pri_s=80.0e-6, n_pulses=256)
+    radar = RadarConfig(array=arr, waveform=wf)
+    T = build_subarray_matrix(arr, 0.0, 0.0)
+    pulse = generate_pulse(wf)
+    from aesa_ep.array import monopulse_weights
+
+    w_sum, _, _ = monopulse_weights(arr)
+    # vr = 600 m/s over 20.48 ms CPI migrates 12.29 m (~8.2 fast-time sample bins)
+    vr_supersonic = 600.0
+    v_period = 0.5 * arr.wavelength_m * wf.prf_hz
+    fold_k = int(round(vr_supersonic / v_period))
+    tgt = TargetState(range_m=2000.0, vr_mps=vr_supersonic, az_rad=0.0, el_rad=0.0, snr_elem_sample_db=-24.0)
+
+    snr_uncomp: list[float] = []
+    snr_key: list[float] = []
+    width_uncomp: list[int] = []
+    width_key: list[int] = []
+
+    for _ in range(n_trials):
+        cpi = synthesize_cpi(radar, [tgt], T, pulse, rng=rng, include_noise=True)
+        sum_cube = np.tensordot(w_sum.conj(), cpi, axes=(0, 0))
+        sum_key = keystone_compensate(sum_cube, arr.f0_hz, wf.fs_hz, fold_k=fold_k)
+
+        rd_u = np.abs(range_doppler_map(sum_cube, pulse, doppler_window="hann", range_window="taylor")) ** 2
+        rd_k = np.abs(range_doppler_map(sum_key, pulse, doppler_window="hann", range_window="taylor")) ** 2
+
+        n_v = wf.n_fast - wf.n_pulse_samples + 1
+        nfl_u = max(float(np.median(rd_u[:, :n_v])) / math.log(2.0), 1e-15)
+        nfl_k = max(float(np.median(rd_k[:, :n_v])) / math.log(2.0), 1e-15)
+        pk_u = float(np.max(rd_u[:, :n_v]))
+        pk_k = float(np.max(rd_k[:, :n_v]))
+        snr_uncomp.append(10.0 * math.log10(pk_u / nfl_u))
+        snr_key.append(10.0 * math.log10(pk_k / nfl_k))
+        width_uncomp.append(int(np.sum(rd_u[:, :n_v] >= 0.5 * pk_u)))
+        width_key.append(int(np.sum(rd_k[:, :n_v] >= 0.5 * pk_k)))
+
+    mu, su = _mean_std(snr_uncomp)
+    mk, sk = _mean_std(snr_key)
+    wu, _ = _mean_std([float(w) for w in width_uncomp])
+    wk, _ = _mean_std([float(w) for w in width_key])
+    return {
+        "n_trials": n_trials,
+        "vr_mps": vr_supersonic,
+        "bandwidth_mhz": 80.0,
+        "cpi_pulses": 256,
+        "range_migration_bins": round((vr_supersonic * wf.cpi_duration_s) / (299_792_458.0 / (2.0 * wf.fs_hz)), 2),
+        "uncomp_snr_mean_db": round(mu, 2),
+        "uncomp_snr_std_db": round(su, 2),
+        "keystone_snr_mean_db": round(mk, 2),
+        "keystone_snr_std_db": round(sk, 2),
+        "keystone_gain_db": round(mk - mu, 2),
+        "uncomp_3db_cells": round(wu, 2),
+        "keystone_3db_cells": round(wk, 2),
+    }
+
+
+def _worker_9d_sixstate_crosseye(args: tuple[int, int]) -> list[dict[str, Any]]:
+    """Compare 4-state vs. 6-state angular-rate coasting on 1.5 deg/s turn under 0.0 ns Cross-Eye."""
+    n_trials, seed = args
+    rng = np.random.default_rng(seed)
+    arr = ArrayConfig(f0_hz=10.0e9, phase_bits=6)
+    wf = WaveformConfig()
+    T = build_subarray_matrix(arr, 0.0, 0.0)
+    pulse = generate_pulse(wf)
+    ep_cfg = EPConfig(rmb_max_snapshots=512)
+    az_rate = math.radians(1.5)
+    dt = 0.1
+    ce_0ns = CrossEyeConfig(
+        baseline_m=14.0, amp_ratio=0.92, phase_rad=math.radians(178.0),
+        jsr_db=32.0, f_cal_hz=10.0e9, path_delay_mismatch_s=0.0,
+    )
+    scen_0ns = JammerScenario(crosseye=(ce_0ns,))
+
+    err_4state: dict[int, list[float]] = {k: [] for k in range(1, 6)}
+    err_6state: dict[int, list[float]] = {k: [] for k in range(1, 6)}
+
+    for _ in range(n_trials):
+        u_init, v_init = azel_to_uv(-2.0 * dt * az_rate, 0.0)
+        trk4 = KinematicEPTracker(5000.0 + 50.0 * (2 * dt), 50.0, float(u_init), float(v_init), arr.f0_hz, track_ang_rate=False)
+        trk6 = KinematicEPTracker(5000.0 + 50.0 * (2 * dt), 50.0, float(u_init), float(v_init), arr.f0_hz, track_ang_rate=True)
+
+        # Steps k = -1, 0 clean pre-jam CPIs (plus t = -0.2 s init = 3 clean points total);
+        # then k = 1..5 jammed with 0.0 ns dispersion Cross-Eye.
+        for step_idx in (-1, 0, 1, 2, 3, 4, 5):
+            t = step_idx * dt
+            az_true = t * az_rate
+            tgt_k = TargetState(
+                range_m=5000.0 - 50.0 * t,
+                vr_mps=50.0,
+                az_rad=az_true,
+                el_rad=0.0,
+                snr_elem_sample_db=-18.0,
+                az_rate_radps=az_rate,
+            )
+            radar_k = RadarConfig(array=arr, waveform=wf)
+            scen = None if step_idx <= 0 else scen_0ns
+            cpi_k = synthesize_ea_cpi(radar_k, [tgt_k], T, pulse, scenario=scen, t_cpi_start_s=max(0.0, t), rng=rng)
+            dets_k, _ = extract_detections(radar_k, T, cpi_k, pulse, ep_cfg=ep_cfg, enable_ep=True)
+            st4 = trk4.step(dets_k, dt_s=dt, ep_cfg=ep_cfg)
+            st6 = trk6.step(dets_k, dt_s=dt, ep_cfg=ep_cfg)
+            if step_idx >= 1:
+                az4, el4 = uv_to_azel(float(st4.x[2]), float(st4.x[3]))
+                az6, el6 = uv_to_azel(float(st6.x[2]), float(st6.x[3]))
+                err_4state[step_idx].append(math.degrees(math.hypot(float(az4) - az_true, float(el4))))
+                err_6state[step_idx].append(math.degrees(math.hypot(float(az6) - az_true, float(el6))))
+
+    rows: list[dict[str, Any]] = []
+    for k in range(1, 6):
+        m4, s4 = _mean_std(err_4state[k])
+        m6, s6 = _mean_std(err_6state[k])
+        rows.append(
+            {
+                "cpi": k,
+                "t_s": round(k * dt, 1),
+                "true_az_deg": round(k * dt * 1.5, 2),
+                "state4_ang_err_mean_deg": round(m4, 4),
+                "state4_ang_err_std_deg": round(s4, 4),
+                "state6_ang_err_mean_deg": round(m6, 4),
+                "state6_ang_err_std_deg": round(s6, 4),
+            }
+        )
+    return rows
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run v3 staggered multi-PRF experiments.")
+    parser = argparse.ArgumentParser(description="Run v3/v4 staggered multi-PRF, Keystone, and 6-state experiments.")
     parser.add_argument("--trials", type=int, default=20)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--workers", type=int, default=4)
@@ -271,14 +403,18 @@ def main() -> int:
 
     t0 = time.perf_counter()
     vr_grid = [40.0, 95.0, 160.0, 260.0, 420.0]
-    print(f"[v3 Multi-PRF] Running 3-PRF unfolding & blind-speed crossing (N={args.trials}, {args.workers} workers)...")
+    print(f"[v3/v4 Multi-PRF] Running 3-PRF unfolding, Keystone & 6-state Coast (N={args.trials}, {args.workers} workers)...")
 
     jobs_9a = [(vr, args.trials, args.seed + 9100 + i) for i, vr in enumerate(vr_grid)]
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         f_9a = [pool.submit(_worker_9a_point, job) for job in jobs_9a]
         f_9b = pool.submit(_worker_9b_crossing, (args.trials, args.seed + 9200))
+        f_9c = pool.submit(_worker_9c_keystone, (min(10, args.trials), args.seed + 9300))
+        f_9d = pool.submit(_worker_9d_sixstate_crosseye, (args.trials, args.seed + 9400))
         sweep_rows = [f.result() for f in f_9a]
         part9b = f_9b.result()
+        part9c = f_9c.result()
+        part9d = f_9d.result()
 
     elapsed = round(time.perf_counter() - t0, 2)
     out = {
@@ -286,6 +422,8 @@ def main() -> int:
         "prfs_hz": [10000.0, round(20.0e6 / 1800.0, 2), 12500.0],
         "part9a_velocity_sweep": sweep_rows,
         "part9b_blind_speed_crossing": part9b,
+        "part9c_keystone_rcm": part9c,
+        "part9d_sixstate_crosseye": part9d,
     }
     args.out_dir.mkdir(parents=True, exist_ok=True)
     json_path = args.out_dir / "exp9_v3_multiprf.json"
@@ -300,6 +438,8 @@ def main() -> int:
 
     print("9A Multi-PRF sweep:", sweep_rows)
     print("9B Blind-speed crossing:", part9b)
+    print("9C Keystone RCM:", part9c)
+    print("9D 6-state 0ns Cross-Eye:", part9d)
     print(f"Done in {elapsed:.2f} s -> {json_path}")
     return 0
 

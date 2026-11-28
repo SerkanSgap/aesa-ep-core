@@ -103,6 +103,7 @@ from .complexity import estimate_cpi_flops
 from .multiprf import (
     StaggeredPRFConfig,
     UnfoldedVelocityResult,
+    keystone_compensate,
     run_staggered_prf_dwell,
     unfold_velocity_multiprf,
 )
@@ -175,6 +176,7 @@ __all__ = [
     "generate_pulse",
     "icm_temporal_covariance",
     "jdl_stap_rd_map",
+    "keystone_compensate",
     "lcmv_monopulse_weights",
     "monopulse_weights",
     "optimal_stap_sinr_loss",

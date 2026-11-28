@@ -205,11 +205,11 @@ def build_fig3_isrj(data: dict, out_dir: Path) -> None:
 
     _draw_rd_heatmap(
         c, m_off, 36, 26, 92, 134, 0.0, 50.0, "(a1) EP OFF (JSR=25 dB, 3x)",
-        [6.5, 7.5, 8.5], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=True,
+        [6.8, 7.5, 8.2], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=True,
     )
     _draw_rd_heatmap(
         c, m_on, 136, 26, 92, 134, 0.0, 50.0, "(a2) Proposed OMP EP ON",
-        [6.5, 7.5, 8.5], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=False,
+        [6.8, 7.5, 8.2], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=False,
     )
     draw_colorbar(c, 232, 26, 7, 134, 0.0, 50.0, label="dB")
 
@@ -356,11 +356,11 @@ def build_fig6_stap(data: dict, out_dir: Path) -> None:
 
     _draw_rd_heatmap(
         c, m_conv, 286, 24, 96, 134, 0.0, 40.0, "(b1) Conv. Doppler",
-        [6.5, 7.5, 8.5], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=True,
+        [6.8, 7.5, 8.2], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=True,
     )
     _draw_rd_heatmap(
         c, m_stap, 390, 24, 96, 134, 0.0, 40.0, "(b2) 3x16 AMF JDL-STAP",
-        [6.5, 7.5, 8.5], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=False,
+        [6.8, 7.5, 8.2], r_lim, [-60, -30, 0, 30, 60], v_lim, show_ylabel=False,
     )
     # Mark slow target at R=7.5 km, vr=22.0 m/s cleanly on JDL-STAP panel
     tx = 390.0 + ((7.5 - r_lim[0]) / (r_lim[1] - r_lim[0])) * 96.0
@@ -372,7 +372,7 @@ def build_fig6_stap(data: dict, out_dir: Path) -> None:
     c.save_pair(out_dir / "fig6_stap_lookdown")
 
 
-def build_fig7_golay_maneuver(v2_data: dict, out_dir: Path) -> None:
+def build_fig7_golay_maneuver(v2_data: dict, out_dir: Path, v3_data: dict | None = None) -> None:
     c = VectorCanvas(516.0, 195.0)
     psl = v2_data["part8a_golay"]["psl_vs_doppler"]
     fns = [float(r["fd_norm"]) for r in psl]
@@ -405,16 +405,25 @@ def build_fig7_golay_maneuver(v2_data: dict, out_dir: Path) -> None:
 
     ax2.plot_line(ts, [float(r["ep_off_ang_mean_deg"]) for r in row_2ns], color=CRIMSON, width=1.15, dash=(3.0, 2.0), marker="d", yerr=[float(r["ep_off_ang_std_deg"]) for r in row_2ns])
     ax2.plot_line(ts, [float(r["ang_err_mean_deg"]) for r in row_0ns], color=AMBER, width=1.15, dash=(4.0, 2.0), marker="s", yerr=[float(r["ang_err_std_deg"]) for r in row_0ns])
+    leg2 = [
+        ("EP OFF (pulled)", CRIMSON, (3.0, 2.0), "d"),
+        ("EP ON 4-st (0.0 ns)", AMBER, (4.0, 2.0), "s"),
+    ]
+    if v3_data is not None and "part9d_sixstate_crosseye" in v3_data:
+        row_6st = sorted(v3_data["part9d_sixstate_crosseye"], key=lambda x: x["t_s"])
+        ax2.plot_line(
+            [float(r["t_s"]) for r in row_6st],
+            [float(r["state6_ang_err_mean_deg"]) for r in row_6st],
+            color=TEAL,
+            width=1.2,
+            dash=(2.0, 1.5),
+            marker="^",
+            yerr=[float(r["state6_ang_err_std_deg"]) for r in row_6st],
+        )
+        leg2.append(("EP ON 6-st (0.0 ns)", TEAL, (2.0, 1.5), "^"))
     ax2.plot_line(ts, [float(r["ang_err_mean_deg"]) for r in row_2ns], color=NAVY, width=1.25, marker="o", yerr=[float(r["ang_err_std_deg"]) for r in row_2ns])
-    ax2.draw_legend(
-        [
-            ("EP OFF (pulled)", CRIMSON, (3.0, 2.0), "d"),
-            ("EP ON (0.0 ns coast)", AMBER, (4.0, 2.0), "s"),
-            ("EP ON (2.0 ns + hop)", NAVY, None, "o"),
-        ],
-        loc="tl",
-        box_w=108.0,
-    )
+    leg2.append(("EP ON (2.0 ns + hop)", NAVY, None, "o"))
+    ax2.draw_legend(leg2, loc="tl", box_w=108.0)
     c.save_pair(out_dir / "fig7_golay_maneuver")
 
 
@@ -459,9 +468,7 @@ def build_fig8_multiprf_rt(v3_data: dict, comp_data: dict, out_dir: Path) -> Non
     ms_v3_rmb = float(comp_data["timings_ms"]["ep_on_rmb512_fast"]["mean"])
 
     ax2 = Axes2D(c, 294, 24, 190, 132, (0.0, 3.0), (0.0, 800.0))
-    ax2.draw_frame("(b) EP Arithmetic & Host Latency Speedup", "", "EP Workload (MFLOPs / CPI)", [0.5, 1.5, 2.5], [0, 200, 400, 600, 800], xfmt="{:.0f}")
-    # Overwrite numeric x-tick labels neatly by placing category labels below frame
-    c.rect(ax2.x - 10, ax2.y + ax2.h + 2, ax2.w + 20, 14, fill="#FFFFFF", stroke=None)
+    ax2.draw_frame("(b) EP Arithmetic & Host Latency Speedup", "", "EP Workload (MFLOPs / CPI)", [], [0, 200, 400, 600, 800])
     cats = ["v2 Full-SCM", "v3 Lazy+CFAR", "v3 + RMB-512"]
     xs_c = [0.5, 1.5, 2.5]
     m_vals = [mflops_v2, mflops_v3_lazy, mflops_v3_rmb]
@@ -513,15 +520,17 @@ def main() -> int:
     build_fig4_crosseye(data, args.out_dir)
     build_fig5_rvgpo(data, args.out_dir)
     build_fig6_stap(data, args.out_dir)
+    v3_data = None
+    if args.v3_data.exists():
+        with args.v3_data.open("r", encoding="utf-8") as fh:
+            v3_data = json.load(fh)
     count = 6
     if args.v2_data.exists():
         with args.v2_data.open("r", encoding="utf-8") as fh:
             v2_data = json.load(fh)
-        build_fig7_golay_maneuver(v2_data, args.out_dir)
+        build_fig7_golay_maneuver(v2_data, args.out_dir, v3_data=v3_data)
         count += 1
-    if args.v3_data.exists() and args.comp_data.exists():
-        with args.v3_data.open("r", encoding="utf-8") as fh:
-            v3_data = json.load(fh)
+    if v3_data is not None and args.comp_data.exists():
         with args.comp_data.open("r", encoding="utf-8") as fh:
             comp_data = json.load(fh)
         build_fig8_multiprf_rt(v3_data, comp_data, args.out_dir)

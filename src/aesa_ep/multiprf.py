@@ -264,3 +264,42 @@ def run_staggered_prf_dwell(
         "v_mean": float(np.mean([d.v for d in assoc])),
         "single_prf_vr_mps": float(assoc[0].vr_mps),
     }
+
+
+def keystone_compensate(
+    cube: np.ndarray,
+    f0_hz: float,
+    fs_hz: float,
+    fold_k: int = 0,
+) -> np.ndarray:
+    """Apply exact Keystone slow-time rescaling to remove linear range cell migration.
+
+    Implements Perry-DiPietro-Fante (IEEE TAES 1999) frequency-axis slow-time
+    rescaling along axis -2 (M pulses) across fast-time axis -1 (N_fast bins).
+    Optional fold_k pre-unwraps ambiguous carrier Doppler cycles before rescaling.
+    """
+    arr = np.asarray(cube, dtype=np.complex128)
+    m_pulses = arr.shape[-2]
+    n_fast = arr.shape[-1]
+
+    s_f = np.fft.fft(arr, axis=-1)
+    f_bb = np.fft.fftfreq(n_fast, d=1.0 / float(fs_hz))
+    alpha = (float(f0_hz) + f_bb) / float(f0_hz)
+
+    m_c = np.arange(m_pulses, dtype=np.float64) - 0.5 * (m_pulses - 1)
+    if fold_k != 0:
+        de_alias = np.exp(-1j * 2.0 * np.pi * float(fold_k) * m_c[:, None] * (f_bb[None, :] / float(f0_hz)))
+        s_f = s_f * de_alias
+
+    k_f = np.fft.fftfreq(m_pulses) * float(m_pulses)
+    # Centered DFT along slow-time: F_k[..., k, q] = sum_m s_f[..., m, q] * exp(-j 2*pi * k_f[k] * m_c[m] / M)
+    fwd = np.exp(-1j * 2.0 * np.pi * (k_f[:, None] * m_c[None, :]) / float(m_pulses))
+    f_k = np.einsum("km,...mq->...kq", fwd, s_f)
+
+    # Rescaled slow-time evaluation at tau_m(q) = m_c / alpha[q] (O(M * N_fast) memory per pulse)
+    s_key = np.empty_like(f_k)
+    base_scale = (2.0 * np.pi / float(m_pulses)) * (k_f[:, None] / alpha[None, :])
+    for m_idx in range(m_pulses):
+        inv_m = np.exp(1j * m_c[m_idx] * base_scale) / float(m_pulses)
+        s_key[..., m_idx, :] = np.einsum("kq,...kq->...q", inv_m, f_k)
+    return np.fft.ifft(s_key, axis=-1)

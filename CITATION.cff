@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: K.
     given-names: Serkan
-version: 0.3.0
+version: 0.4.0
 date-released: "2026-11-28"
 license: MIT
 keywords:

@@ -194,13 +194,18 @@ def extract_detections(
                 r_est = (kr + delta_k) * dr
 
         v_est = float(v_ax[kd])
-        if 0 < kd < wf.n_pulses - 1:
-            vm, v0_a, vp = amp_map[kd - 1, kr], amp_map[kd, kr], amp_map[kd + 1, kr]
-            denom_v = vm - 2.0 * v0_a + vp
-            if denom_v < -1e-12 and min(vm, vp) > 0.25 * v0_a:
-                delta_kd = max(-0.5, min(0.5, 0.5 * (vm - vp) / denom_v))
-                dv = float(v_ax[1] - v_ax[0])
-                v_est = float(v_ax[kd] + delta_kd * dv)
+        v_unamb = 0.5 * arr.wavelength_m * wf.prf_hz
+        dv = float(v_ax[1] - v_ax[0])
+        km = (kd - 1) % wf.n_pulses
+        kp = (kd + 1) % wf.n_pulses
+        vm, v0_a, vp = float(amp_map[km, kr]), float(amp_map[kd, kr]), float(amp_map[kp, kr])
+        if v0_a > 1e-15 and max(vm, vp) > 0.15 * v0_a and min(vm, vp) > 1e-6 * v0_a:
+            lm, l0, lp = math.log(vm), math.log(v0_a), math.log(vp)
+            denom_v = lm - 2.0 * l0 + lp
+            if denom_v < -1e-12:
+                delta_kd = max(-0.5, min(0.5, 0.5 * (lm - lp) / denom_v))
+                v_raw = float(v_ax[kd] + delta_kd * dv)
+                v_est = ((v_raw + 0.5 * v_unamb) % v_unamb) - 0.5 * v_unamb
 
         u_est, v_est_cos, im_az, im_el = estimate_target_uv(
             daz_val, del_val, s_val, u0_f, v0_f, k_u, k_v
@@ -272,7 +277,7 @@ def extract_detections(
 
 
 class KinematicEPTracker:
-    """Closed-loop 4-state Kalman tracker with RVGPO, Cross-Eye, and ISRJ ECCM."""
+    """Closed-loop 4-state or 6-state Kalman tracker with RVGPO, Cross-Eye, and ISRJ ECCM."""
 
     def __init__(
         self,
@@ -283,12 +288,25 @@ class KinematicEPTracker:
         nominal_f0_hz: float,
         sigma_a_mps2: float = 30.0,
         sigma_ang_rate: float = 0.04,
+        track_ang_rate: bool = False,
+        init_u_dot: float = 0.0,
+        init_v_dot: float = 0.0,
+        sigma_ang_accel: float = 0.05,
     ) -> None:
         self.nominal_f0_hz = nominal_f0_hz
         self.sigma_a_mps2 = sigma_a_mps2
         self.sigma_ang_rate = sigma_ang_rate
-        x0 = np.array([init_range_m, init_vr_mps, init_u, init_v], dtype=np.float64)
-        p0 = np.diag([25.0**2, 5.0**2, 0.01**2, 0.01**2])
+        self.track_ang_rate = track_ang_rate
+        self.sigma_ang_accel = sigma_ang_accel
+        if track_ang_rate:
+            x0 = np.array(
+                [init_range_m, init_vr_mps, init_u, init_v, init_u_dot, init_v_dot],
+                dtype=np.float64,
+            )
+            p0 = np.diag([25.0**2, 5.0**2, 0.01**2, 0.01**2, 0.05**2, 0.05**2])
+        else:
+            x0 = np.array([init_range_m, init_vr_mps, init_u, init_v], dtype=np.float64)
+            p0 = np.diag([25.0**2, 5.0**2, 0.01**2, 0.01**2])
         self.state = TrackState(
             x=x0,
             P=p0,
@@ -308,26 +326,53 @@ class KinematicEPTracker:
         if dt_s <= 0.0:
             raise ValueError("dt_s must be positive.")
 
-        F = np.array(
-            [
-                [1.0, -dt_s, 0.0, 0.0],
-                [0.0, 1.0, 0.0, 0.0],
-                [0.0, 0.0, 1.0, 0.0],
-                [0.0, 0.0, 0.0, 1.0],
-            ],
-            dtype=np.float64,
-        )
         sa2 = self.sigma_a_mps2**2
-        su2 = (self.sigma_ang_rate * dt_s) ** 2
-        Q = np.array(
-            [
-                [0.25 * sa2 * dt_s**4, -0.5 * sa2 * dt_s**3, 0.0, 0.0],
-                [-0.5 * sa2 * dt_s**3, sa2 * dt_s**2, 0.0, 0.0],
-                [0.0, 0.0, su2, 0.0],
-                [0.0, 0.0, 0.0, su2],
-            ],
-            dtype=np.float64,
-        )
+        if self.track_ang_rate:
+            F = np.array(
+                [
+                    [1.0, -dt_s, 0.0, 0.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0, dt_s, 0.0],
+                    [0.0, 0.0, 0.0, 1.0, 0.0, dt_s],
+                    [0.0, 0.0, 0.0, 0.0, 1.0, 0.0],
+                    [0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+                ],
+                dtype=np.float64,
+            )
+            saa2 = self.sigma_ang_accel**2
+            q_r00, q_r01, q_r11 = 0.25 * sa2 * dt_s**4, -0.5 * sa2 * dt_s**3, sa2 * dt_s**2
+            q_a00, q_a01, q_a11 = 0.25 * saa2 * dt_s**4, 0.5 * saa2 * dt_s**3, saa2 * dt_s**2
+            Q = np.array(
+                [
+                    [q_r00, q_r01, 0.0, 0.0, 0.0, 0.0],
+                    [q_r01, q_r11, 0.0, 0.0, 0.0, 0.0],
+                    [0.0, 0.0, q_a00, 0.0, q_a01, 0.0],
+                    [0.0, 0.0, 0.0, q_a00, 0.0, q_a01],
+                    [0.0, 0.0, q_a01, 0.0, q_a11, 0.0],
+                    [0.0, 0.0, 0.0, q_a01, 0.0, q_a11],
+                ],
+                dtype=np.float64,
+            )
+        else:
+            F = np.array(
+                [
+                    [1.0, -dt_s, 0.0, 0.0],
+                    [0.0, 1.0, 0.0, 0.0],
+                    [0.0, 0.0, 1.0, 0.0],
+                    [0.0, 0.0, 0.0, 1.0],
+                ],
+                dtype=np.float64,
+            )
+            su2 = (self.sigma_ang_rate * dt_s) ** 2
+            Q = np.array(
+                [
+                    [0.25 * sa2 * dt_s**4, -0.5 * sa2 * dt_s**3, 0.0, 0.0],
+                    [-0.5 * sa2 * dt_s**3, sa2 * dt_s**2, 0.0, 0.0],
+                    [0.0, 0.0, su2, 0.0],
+                    [0.0, 0.0, 0.0, su2],
+                ],
+                dtype=np.float64,
+            )
 
         x_pred = F @ self.state.x
         P_pred = F @ self.state.P @ F.T + Q
@@ -383,11 +428,14 @@ class KinematicEPTracker:
 
         R_meas = np.diag([r_var, v_var, ang_var, ang_var])
         z = np.array([chosen.range_m, chosen.vr_mps, chosen.u, chosen.v], dtype=np.float64)
-        S = P_pred + R_meas
-        K = np.linalg.solve(S.T, P_pred.T).T
-        x_upd = x_pred + K @ (z - x_pred)
-        I4 = np.eye(4, dtype=np.float64)
-        P_upd = (I4 - K) @ P_pred
+        n_state = x_pred.shape[0]
+        H = np.eye(4, n_state, dtype=np.float64)
+        S = P_pred[:4, :4] + R_meas
+        P_ht = P_pred @ H.T
+        K = np.linalg.solve(S.T, P_ht.T).T
+        x_upd = x_pred + K @ (z - x_pred[:4])
+        I_n = np.eye(n_state, dtype=np.float64)
+        P_upd = (I_n - K @ H) @ P_pred
 
         self.state = TrackState(
             x=x_upd,
